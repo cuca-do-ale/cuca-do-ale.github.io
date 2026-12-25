@@ -1,0 +1,25 @@
+-- Cardápio de 25/12/2026, usado só na criação do banco.
+insert into public.loja (whatsapp,hora_limite,hora_entrega,retirada,massa,farofa,gratis_ate,minimo,por_km,max_km) values ('5554996595252',17,'das 20h às 20h30','O endereço é enviado pelo WhatsApp.','farinha de trigo, açúcar, ovo, leite, manteiga e fermento','farinha de trigo, açúcar e manteiga',5,6,1.5,10);
+insert into public.sabores (nome,em_alemao,preco,ordem,recheio,cobertura,alergicos,pode_conter,kcal,novo,salgada,fatia) values
+('Sem recheio','Streuselkuchen',15,10,'','','','',390,false,false,'simples'),
+('Nata','Sahne',20,20,'coco com leite condensado','nata com açúcar','','',null,false,false,'nata'),
+('Uva','Traube',25,30,'uva','','','',280,false,false,'chocolate'),
+('Maçã','Apfel',25,40,'maçã','','','',280,false,false,'chocolate'),
+('Goiabada','Guave',25,50,'goiabada','','','',360,false,false,'chocolate'),
+('Doce de leite','',25,60,'doce de leite','','','',370,false,false,'chocolate'),
+('Chocolate','Schokolade',25,70,'chocolate','','','soja',470,false,false,'chocolate'),
+('Banana com açúcar e canela','Banane mit Zimt',25,80,'banana, açúcar e canela','','','',310,false,false,'chocolate'),
+('Abacaxi','Ananas',30,90,'abacaxi','','','',270,false,false,'farofa'),
+('Banoffie','',30,100,'banana com doce de leite','','','',330,false,false,'farofa'),
+('Romeu e Julieta','',30,110,'requeijão com goiabada','','','',360,false,false,'farofa'),
+('Coco com leite condensado','Kokos',30,120,'coco com leite condensado','','','',400,false,false,'farofa'),
+('Coco com doce de leite','Kokos',30,130,'coco com doce de leite','','','',400,false,false,'farofa'),
+('Amendoim com doce de leite','Erdnuss',30,140,'amendoim com doce de leite','','amendoim','',410,false,false,'farofa'),
+('Prestígio','Kokos und Schokolade',35,150,'coco com chocolate preto','','','soja',420,false,false,'farofa'),
+('Abacaxi com coco','Ananas und Kokos',35,160,'abacaxi com coco','','','',320,false,false,'farofa'),
+('Morango com chocolate branco','Erdbeere',35,170,'morango com chocolate branco','','','soja',370,false,false,'farofa'),
+('Morango com chocolate preto','Erdbeere',35,180,'morango com chocolate preto','','','soja',350,false,false,'farofa'),
+('Salame com requeijão','Salami',35,190,'salame com requeijão','','','soja',380,true,true,'farofa'),
+('Califórnia','Feige, Ananas und Pfirsich',40,200,'figo, abacaxi e pêssego','','','',280,true,false,'california'),
+('Calabresa com requeijão','Wurst',40,210,'calabresa com requeijão','','','soja',360,true,true,'california'),
+('Morango com Nutella','Erdbeere',45,220,'morango com Nutella','','avelã, soja','',370,false,false,'farofa');

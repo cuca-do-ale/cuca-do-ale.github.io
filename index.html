@@ -32,6 +32,7 @@
     <p class="prazo">Somente por encomenda.</p>
   </div>
 </header>
+<div class="avisos coluna" id="avisos" hidden></div>
 
 <nav class="precos" aria-label="Sabores por preço"><ul id="atalhos" class="coluna"></ul></nav>
 
@@ -132,18 +133,35 @@
       <label class="campo">Observações (opcional)<textarea name="obs" maxlength="300"></textarea></label>
     </fieldset>
 
+    <fieldset>
+      <legend>Cupom de desconto</legend>
+      <div class="cupom"><input name="cupom" aria-label="Código do cupom (opcional)" aria-describedby="erro-cupom" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="Opcional"><button type="button" class="secundario" id="aplicar">Aplicar</button></div>
+      <p class="erro" id="erro-cupom" hidden></p>
+      <p class="dica" id="cupom-ok" role="status" hidden></p>
+    </fieldset>
+
     <dl class="totais">
       <div><dt>Cucas</dt><dd id="t-subtotal"></dd></div>
+      <div id="linha-desconto" hidden><dt>Desconto</dt><dd id="t-desconto"></dd></div>
       <div id="linha-taxa"><dt>Entrega</dt><dd id="t-taxa"></dd></div>
       <div class="total"><dt>Total</dt><dd id="t-total"></dd></div>
     </dl>
     <p class="dica" id="dica-taxa">A taxa é uma estimativa pela distância e é confirmada no WhatsApp.</p>
+    <fieldset id="ja-enviado" hidden>
+      <legend>Você já enviou o pedido #<span id="codigo"></span></legend>
+      <div class="opcoes">
+        <label><input type="radio" name="reenvio" value="corrigir" aria-describedby="erro-reenvio">Corrigir aquele</label>
+        <label><input type="radio" name="reenvio" value="outro" aria-describedby="erro-reenvio">É outro pedido</label>
+      </div>
+      <p class="erro" id="erro-reenvio" hidden></p>
+    </fieldset>
     <button class="principal">Enviar pelo WhatsApp</button>
     <div id="enviado" role="status" hidden>
       <p class="dica">Falta um passo: toque em enviar na conversa do WhatsApp. Se ela não abriu, <a target="_blank" rel="noopener">abra por aqui</a>.</p>
       <button type="button" class="secundario" id="limpar">Já enviei, limpar pedido</button>
     </div>
-    <p class="dica">Seus dados vão só na mensagem do WhatsApp. Distâncias: IBGE (Censo 2022), © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> e OSRM.</p>
+    <p class="dica">Seu pedido, com nome e endereço, vai pelo WhatsApp e fica guardado para organizar as entregas. Só a Cuca do Alê vê. Para apagar, peça pelo WhatsApp.</p>
+    <p class="dica">Distâncias: IBGE (Censo 2022), © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> e OSRM.</p>
   </form>
 </dialog>
 </body>

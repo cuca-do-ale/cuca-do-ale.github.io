@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: https://pgxqnjvweecxgojwgtpi.supabase.co; connect-src https://pgxqnjvweecxgojwgtpi.supabase.co; base-uri 'none'; form-action 'none'">
+<title>Painel da Cuca do Alê</title>
+<meta name="theme-color" content="#fdeccd">
+<link rel="icon" href="../img/icone.png">
+<link rel="apple-touch-icon" href="../img/icone.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vollkorn:ital,wght@0,400..600;1,400..600&display=swap">
+<link rel="stylesheet" href="../estilo.css">
+<link rel="stylesheet" href="painel.css">
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script type="module" src="painel.js"></script>
+</head>
+<body>
+<header class="barra-topo coluna">
+  <img src="../img/nome.webp" alt="Cuca do Alê" width="900" height="225">
+  <a href="../" target="_blank" rel="noopener">Ver cardápio</a>
+</header>
+
+<main class="coluna">
+  <p id="carregando">Abrindo o painel. Se nada aparecer, recarregue a página.</p>
+
+  <form id="entrar" hidden>
+    <h1>Entrar no painel</h1>
+    <label class="campo">E-mail<input type="email" name="email" autocomplete="username" required></label>
+    <label class="campo">Senha<input type="password" name="senha" autocomplete="current-password" required></label>
+    <button class="principal">Entrar</button>
+  </form>
+
+  <div id="sem-acesso" hidden>
+    <h1>Esta conta ainda não tem acesso</h1>
+    <p>O login funcionou, mas o e-mail não está liberado como administrador.</p>
+    <button type="button" class="secundario sair">Sair</button>
+  </div>
+
+  <div id="painel" hidden>
+    <nav class="abas" aria-label="Seções do painel">
+      <button type="button" data-aba="pedidos">Pedidos</button>
+      <button type="button" data-aba="sabores">Sabores</button>
+      <button type="button" data-aba="promocoes">Promoções</button>
+      <button type="button" data-aba="loja">Loja</button>
+    </nav>
+    <p id="estado" role="status" hidden></p>
+
+    <section id="pedidos" hidden>
+      <h1>Pedidos</h1>
+      <div class="linha">
+        <label class="campo">Mostrar<select id="periodo">
+          <option value="abertos">Em aberto</option>
+          <option value="hoje">Para hoje</option>
+          <option value="7">Últimos 7 dias</option>
+          <option value="30">Últimos 30 dias</option>
+          <option value="tudo">Todos</option>
+        </select></label>
+        <button type="button" class="secundario" id="atualizar">Atualizar</button>
+      </div>
+      <p id="resumo" role="status"></p>
+      <ul class="lista" id="lista-pedidos"></ul>
+    </section>
+
+    <section id="sabores" hidden>
+      <h1>Sabores</h1>
+      <button type="button" class="principal" id="novo-sabor">Novo sabor</button>
+      <ul class="lista" id="lista-sabores"></ul>
+    </section>
+
+    <section id="promocoes" hidden>
+      <h1>Promoções</h1>
+      <p class="dica">Desconto por quantidade e cupom não se somam: vale o maior. O preço promocional já entra antes deles.</p>
+
+      <form id="f-aviso">
+        <h2>Aviso no topo</h2>
+        <label class="campo">Texto<textarea name="aviso" maxlength="200"></textarea></label>
+        <div class="dupla-igual">
+          <label class="campo">De (opcional)<input type="date" name="aviso_de"></label>
+          <label class="campo">Até (opcional)<input type="date" name="aviso_ate"></label>
+        </div>
+        <p class="dica">Para tirar o aviso, apague o texto e salve.</p>
+        <button class="principal">Salvar aviso</button>
+      </form>
+
+      <form id="f-quantidade">
+        <h2>Desconto por quantidade</h2>
+        <div class="dupla-igual">
+          <label class="campo">A partir de quantas cucas<input type="number" name="desconto_a_partir" min="2" max="100" inputmode="numeric"></label>
+          <label class="campo">Desconto (%)<input type="number" name="desconto_percentual" min="1" max="90" inputmode="numeric"></label>
+        </div>
+        <p class="dica">Para desligar, deixe os dois campos vazios e salve.</p>
+        <button class="principal">Salvar desconto</button>
+      </form>
+
+      <form id="f-promo">
+        <h2>Preço promocional</h2>
+        <ul class="lista" id="lista-promos"></ul>
+        <label class="campo">Sabor<select name="id" required></select></label>
+        <label class="campo">Preço na promoção (R$)<input type="number" name="promo_preco" min="0.5" step="0.01" inputmode="decimal" required></label>
+        <div class="dupla-igual">
+          <label class="campo">De (opcional)<input type="date" name="promo_de"></label>
+          <label class="campo">Até (opcional)<input type="date" name="promo_ate"></label>
+        </div>
+        <button class="principal">Salvar promoção</button>
+      </form>
+
+      <form id="f-cupom">
+        <h2>Cupons</h2>
+        <ul class="lista" id="lista-cupons"></ul>
+        <label class="campo">Código<input name="codigo" class="maiusculas" pattern="[A-Za-z0-9]{3,20}" title="De 3 a 20 letras ou números, sem espaço nem acento" maxlength="20" autocomplete="off" autocapitalize="characters" required></label>
+        <div class="dupla-igual">
+          <label class="campo">Desconto (%)<input type="number" name="percentual" min="1" max="90" inputmode="numeric" required></label>
+          <label class="campo">Válido até (opcional)<input type="date" name="valido_ate"></label>
+        </div>
+        <button class="principal">Criar cupom</button>
+      </form>
+    </section>
+
+    <section id="loja" hidden>
+      <h1>Loja</h1>
+      <form id="f-loja">
+        <h2>Atendimento</h2>
+        <label class="campo">WhatsApp com DDD<input name="whatsapp" inputmode="tel" required></label>
+        <div class="dupla-igual">
+          <label class="campo">Pedidos para hoje até as (hora)<input type="number" name="hora_limite" min="0" max="24" inputmode="numeric" required></label>
+          <label class="campo">Entregas por volta<input name="hora_entrega" maxlength="40" required></label>
+        </div>
+        <label class="campo">Texto sobre a retirada<input name="retirada" maxlength="200" required></label>
+        <h2>Taxa de entrega</h2>
+        <div class="dupla-igual">
+          <label class="campo">Grátis até (km)<input type="number" name="gratis_ate" min="0" max="50" inputmode="numeric" required></label>
+          <label class="campo">Taxa no primeiro km cobrado (R$)<input type="number" name="minimo" min="0" step="0.01" inputmode="decimal" required></label>
+          <label class="campo">Cada km seguinte (R$)<input type="number" name="por_km" min="0" step="0.01" inputmode="decimal" required></label>
+          <label class="campo">A combinar acima de (km)<input type="number" name="max_km" min="0" max="50" inputmode="numeric" required></label>
+        </div>
+        <h2>Ingredientes de todas as cucas</h2>
+        <label class="campo">Massa<input name="massa" maxlength="300" required></label>
+        <label class="campo">Farofa<input name="farofa" maxlength="300" required></label>
+        <button class="principal">Salvar loja</button>
+      </form>
+      <form id="f-senha">
+        <h2>Sua conta</h2>
+        <label class="campo">Nova senha<input type="password" name="senha" minlength="10" autocomplete="new-password" required></label>
+        <button class="principal">Trocar senha</button>
+      </form>
+      <button type="button" class="secundario sair">Sair do painel</button>
+    </section>
+  </div>
+</main>
+
+<dialog id="editor" aria-labelledby="t-editor">
+  <div class="cabeca"><h2 id="t-editor">Sabor</h2><button type="button" class="fechar">Fechar</button></div>
+  <form id="f-sabor">
+    <img id="previa" class="foto" alt="Foto do sabor" hidden>
+    <label class="campo">Foto<input type="file" name="arquivo" accept="image/*"></label>
+    <button type="button" class="secundario" id="tirar-foto" hidden>Tirar foto do cardápio</button>
+    <label class="campo">Nome<input name="nome" maxlength="80" required></label>
+    <div class="dupla-igual">
+      <label class="campo">Preço (R$)<input type="number" name="preco" min="1" step="0.01" inputmode="decimal" required></label>
+      <label class="campo">Calorias em 100 g<input type="number" name="kcal" min="1" max="2000" inputmode="numeric"></label>
+    </div>
+    <label class="campo">Descrição (opcional)<textarea name="descricao" maxlength="500"></textarea></label>
+    <label class="campo">Recheio<input name="recheio" maxlength="200" placeholder="Ex.: coco com doce de leite"></label>
+    <label class="campo">Cobertura, se não for farofa<input name="cobertura" maxlength="200"></label>
+    <label class="campo">Alérgicos além de trigo, ovo e leite<input name="alergicos" maxlength="200" placeholder="Ex.: amendoim"></label>
+    <label class="campo">Pode conter<input name="pode_conter" maxlength="200" placeholder="Ex.: soja"></label>
+    <label class="campo">Nome em alemão (opcional)<input name="em_alemao" maxlength="80"></label>
+    <label class="campo">Desenho da fatia<select name="fatia">
+      <option value="farofa">Com farofa</option><option value="simples">Sem recheio</option><option value="nata">Com nata</option>
+      <option value="chocolate">Recheio escuro</option><option value="california">Com frutas vermelhas</option>
+    </select></label>
+    <label class="marca"><input type="checkbox" name="disponivel">Aparece no cardápio</label>
+    <label class="marca"><input type="checkbox" name="novo">Selo "Novo"</label>
+    <label class="marca"><input type="checkbox" name="salgada">Salgada</label>
+    <button class="principal">Salvar sabor</button>
+    <button type="button" class="secundario" id="apagar-sabor">Apagar sabor</button>
+  </form>
+</dialog>
+<p id="recado" role="status" popover="manual"></p>
+</body>
+</html>

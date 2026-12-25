@@ -91,6 +91,18 @@ button { cursor: pointer; touch-action: manipulation; }
 .qtd { min-width: 32px; text-align: center; font-weight: 600; font-size: 1.1875rem; font-variant-numeric: lining-nums tabular-nums; }
 .nota { font-size: 1rem; margin-top: 20px; }
 
+/* Fotos e promoções */
+.sabor summary { display: flex; gap: 12px; }
+.mini { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; flex: none; }
+.foto { width: 100%; max-height: 340px; object-fit: cover; border-radius: 10px; margin-bottom: 12px; }
+.promo { display: block; } .promo strong { color: var(--cereja); font-weight: 600; font-size: 1.1875rem; }
+.avisos { margin-top: 16px; padding: 12px 18px; background: var(--caramelo); border-radius: 12px; outline: 2px dashed var(--marrom); outline-offset: -6px; text-align: center; font-weight: 500; }
+.avisos p { padding: 4px 0; text-wrap: balance; overflow-wrap: anywhere; }
+.cupom { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 10px; }
+.cupom input { min-width: 0; min-height: 48px; padding: 9px 12px; background: var(--claro); border: 1.5px solid #8a6032; border-radius: 6px; text-transform: uppercase; }
+.cupom input::placeholder { text-transform: none; color: #7a5a35; }
+.cupom .secundario { width: auto; margin: 0; padding: 0 20px; }
+
 /* Alemanha, entrega e rodapé */
 .alemanha { background: var(--marrom); color: var(--creme); margin-top: 56px; padding: 44px 0 48px; }
 .alemanha p { margin-top: 14px; max-width: 62ch; }

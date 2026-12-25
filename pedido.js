@@ -20,12 +20,14 @@ export const porExtenso = (dia) => utc(dia).toLocaleDateString('pt-BR', { timeZo
 
 export const primeiraData = ({ dia, hora }, horaLimite) => (hora < horaLimite ? dia : somar(dia, 1));
 
+export const ultimaData = ({ dia }) => somar(dia, 366);
+
 export function erroNaData(data, agora, horaLimite) {
   if (!data) return 'Escolha a data.';
   if (data < primeiraData(agora, horaLimite)) {
     return data === agora.dia ? `Pedidos para hoje vão até as ${horaLimite}h. Escolha a partir de amanhã.` : 'Escolha uma data que ainda não passou.';
   }
-  return '';
+  return data > ultimaData(agora) ? 'Confira o ano da data.' : '';
 }
 
 // Distância até o endereço: pelo número na rua, ou pelo bairro quando a rua não está na lista.
@@ -42,15 +44,28 @@ export function acharKm(dados, bairro, rua, numero) {
   return (trechos.findLast(([inicio]) => inicio <= n) ?? trechos[0])[1];
 }
 
-// null = a combinar
-export function taxaDeEntrega(km, { gratisAte, minimo, porKm, maxKm }) {
-  if (km === null || km > maxKm) return null;
-  return km <= gratisAte ? 0 : minimo + porKm * (Math.ceil(km) - gratisAte - 1);
+// As três contas abaixo se repetem no banco (privado.criar_pedido), que é quem vale no histórico. Mudou uma, mude a outra.
+export function taxaDeEntrega(km, loja) { // null = a combinar
+  if (km === null || km > loja.max_km) return null;
+  return km <= loja.gratis_ate ? 0 : loja.minimo + loja.por_km * (Math.ceil(km) - loja.gratis_ate - 1);
+}
+
+export const noPrazo = (de, ate, dia) => (!de || de <= dia) && (!ate || dia <= ate);
+export const precoDe = (s, dia) => (s.promo_preco && noPrazo(s.promo_de, s.promo_ate, dia) ? s.promo_preco : s.preco);
+
+// Vale o maior desconto; eles não se somam.
+export function descontoDe(itens, loja, cupom) {
+  const qtd = itens.reduce((t, i) => t + i.qtd, 0), centavos = itens.reduce((t, i) => t + i.qtd * Math.round(i.preco * 100), 0);
+  let pct = 0, motivo = '';
+  if (loja.desconto_a_partir && qtd >= loja.desconto_a_partir) { pct = loja.desconto_percentual; motivo = `${loja.desconto_a_partir} cucas ou mais`; }
+  if (cupom && cupom.percentual > pct) { pct = cupom.percentual; motivo = `cupom ${cupom.codigo}`; }
+  return { valor: Math.round((centavos * pct) / 100) / 100, motivo };
 }
 
 export function mensagem(p) {
-  const l = ['*Pedido Cuca do Alê*', ''];
+  const l = [`*${p.correcao ? 'Correção do pedido' : 'Pedido'} Cuca do Alê* #${p.codigo}`, ''];
   for (const i of p.itens) l.push(`${i.qtd}x ${i.nome}: ${reais(i.qtd * i.preco)}`);
+  if (p.desconto.valor) l.push(`Desconto (${p.desconto.motivo}): -${reais(p.desconto.valor)}`);
   l.push('', `*Nome:* ${p.nome}`, `*Data:* ${porExtenso(p.data)}`);
   if (p.modo === 'entrega') {
     l.push(`*Entrega:* ${p.rua}, ${p.numero}${p.complemento ? ` (${p.complemento})` : ''}, ${p.bairro}`);
@@ -58,7 +73,7 @@ export function mensagem(p) {
   } else l.push('*Retirada* no local');
   l.push(`*Pagamento:* ${p.pagamento}${p.troco ? `, troco para ${p.troco}` : ''}`);
   if (p.obs) l.push(`*Observações:* ${p.obs}`);
-  const soma = p.itens.reduce((t, i) => t + i.qtd * i.preco, 0);
+  const soma = p.itens.reduce((t, i) => t + i.qtd * i.preco, 0) - p.desconto.valor;
   l.push('', `*Total: ${reais(soma + (p.modo === 'entrega' ? p.taxa ?? 0 : 0))}*${p.modo === 'entrega' && p.taxa === null ? ' + entrega' : ''}`);
   return l.join('\n');
 }

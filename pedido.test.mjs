@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { acharKm, agoraEmBrasilia, erroNaData, mensagem, primeiraData, taxaDeEntrega } from './pedido.js';
-import { bairros, grupos, loja } from './cardapio.js';
+import { readFileSync } from 'node:fs';
+import { acharKm, agoraEmBrasilia, descontoDe, erroNaData, mensagem, precoDe, primeiraData, taxaDeEntrega } from './pedido.js';
 
 test('hora de Brasília, inclusive na virada do dia', () => {
   assert.deepEqual(agoraEmBrasilia(new Date('2026-12-26T02:30:00Z')), { dia: '2026-12-25', hora: 23 });
@@ -20,7 +20,7 @@ test('pedido até as 17h sai hoje; depois, amanhã', () => {
 });
 
 test('taxa: grátis até 5 km, R$ 6 no sexto, R$ 1,50 por km seguinte, a combinar acima de 10 km', () => {
-  const t = { gratisAte: 5, minimo: 6, porKm: 1.5, maxKm: 10 };
+  const t = { gratis_ate: 5, minimo: 6, por_km: 1.5, max_km: 10 };
   assert.deepEqual([1, 5, 5.1, 6, 6.1, 9.3, 10, 10.1, null].map((k) => taxaDeEntrega(k, t)), [0, 0, 6, 6, 7.5, 12, 12, null, null]);
 });
 
@@ -39,20 +39,40 @@ test('distância pela rua e número, com o bairro como reserva', () => {
 });
 
 test('mensagem soma a taxa, ou avisa que falta combinar', () => {
-  const p = { itens: [{ nome: 'Uva', qtd: 2, preco: 25 }], nome: 'Ana', data: '2026-12-26', modo: 'entrega', rua: 'Rua Morom', numero: '10',
+  const p = { codigo: 'A3F9', desconto: { valor: 0, motivo: '' }, itens: [{ nome: 'Uva', qtd: 2, preco: 25 }], nome: 'Ana', data: '2026-12-26', modo: 'entrega', rua: 'Rua Morom', numero: '10',
     bairro: 'Centro', km: 3.4, taxa: 10, pagamento: 'Dinheiro', troco: 'R$ 100' };
   const m = mensagem(p);
-  for (const s of ['2x Uva: R$ 50,00', 'sábado', 'R$ 10,00 (3,4 km', 'troco para R$ 100', '*Total: R$ 60,00*']) assert.ok(m.includes(s), s + '\n' + m);
+  for (const s of ['#A3F9', '2x Uva: R$ 50,00', 'sábado', 'R$ 10,00 (3,4 km', 'troco para R$ 100', '*Total: R$ 60,00*']) assert.ok(m.includes(s), s + '\n' + m);
+  const comDesconto = mensagem({ ...p, desconto: { valor: 5, motivo: 'cupom X' } });
+  assert.ok(comDesconto.includes('Desconto (cupom X): -R$ 5,00') && comDesconto.includes('*Total: R$ 55,00*'));
   assert.ok(mensagem({ ...p, taxa: 0 }).includes('Grátis (3,4 km'));
   assert.ok(mensagem({ ...p, km: null, taxa: null }).endsWith('*Total: R$ 50,00* + entrega'));
   assert.ok(mensagem({ ...p, modo: 'retirada' }).endsWith('*Total: R$ 50,00*'));
 });
 
-test('cardápio igual ao cartaz: 22 sabores, 7 preços, nomes sem repetir', () => {
-  const nomes = grupos.flatMap((g) => g.sabores.map((s) => s.nome));
-  assert.deepEqual(grupos.map((g) => g.preco), [15, 20, 25, 30, 35, 40, 45]);
-  assert.equal(new Set(nomes).size, nomes.length);
-  assert.equal(nomes.length, 22);
-  assert.match(loja.whatsapp, /^55\d{11}$/);
-  assert.equal(bairros.length, 22);
+test('preço promocional só vale dentro do período', () => {
+  const s = { preco: 30, promo_preco: 25, promo_de: '2026-12-20', promo_ate: '2026-12-25' };
+  assert.deepEqual(['2026-12-19', '2026-12-20', '2026-12-25', '2026-12-26'].map((d) => precoDe(s, d)), [30, 25, 25, 30]);
+  assert.equal(precoDe({ ...s, promo_de: null, promo_ate: null }, '2030-01-01'), 25);
+  assert.equal(precoDe({ preco: 30, promo_preco: null }, '2026-12-25'), 30);
+});
+
+test('vale o maior desconto, sem somar', () => {
+  const loja = { desconto_a_partir: 3, desconto_percentual: 10 }, itens = (qtd) => [{ qtd, preco: 25.5 }];
+  assert.deepEqual(descontoDe(itens(2), loja), { valor: 0, motivo: '' });
+  assert.equal(descontoDe(itens(3), loja).valor, 7.65);
+  assert.deepEqual(descontoDe(itens(3), loja, { codigo: 'CUCA20', percentual: 20 }), { valor: 15.3, motivo: 'cupom CUCA20' });
+  assert.equal(descontoDe(itens(3), loja, { codigo: 'X', percentual: 5 }).valor, 7.65);
+  assert.equal(descontoDe(itens(9), { desconto_a_partir: null }).valor, 0);
+});
+
+test('a cópia de segurança do cardápio está completa', () => {
+  const { loja, sabores } = JSON.parse(readFileSync(new URL('./copia.json', import.meta.url)));
+  assert.match(loja.whatsapp, /^55\d{10,11}$/);
+  assert.ok(sabores.length && sabores.every((s) => s.id && s.nome && s.preco > 0));
+});
+
+test('data com o ano errado é recusada, como no banco', () => {
+  assert.equal(erroNaData('2027-10-03', { dia: '2026-10-02', hora: 10 }, 17), '');
+  assert.notEqual(erroNaData('2028-10-02', { dia: '2026-10-02', hora: 10 }, 17), '');
 });

@@ -1,10 +1,19 @@
-import { bairros, base, grupos, loja } from './cardapio.js';
-import { acharKm, agoraEmBrasilia, erroNaData, mensagem, precoDaEntrega, primeiraData, reais, taxaDeEntrega } from './pedido.js';
+import { carregarCardapio, conferirCupom, criarPedido, urlDaFoto } from './banco.js';
+import { acharKm, agoraEmBrasilia, descontoDe, erroNaData, mensagem, noPrazo, precoDaEntrega, precoDe, primeiraData, reais, taxaDeEntrega, ultimaData } from './pedido.js';
 
 const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const MAX = 20;
-const sabores = grupos.flatMap((g) => g.sabores.map((s) => ({ ...s, preco: g.preco })));
 const plural = (n) => `${n} ${n === 1 ? 'cuca' : 'cucas'}`;
+const hoje = () => agoraEmBrasilia().dia;
+
+const BAIRROS = ['Annes', 'Boqueirão', 'Centro', 'Cruzeiro', 'Integração', 'José Alexandre Zachia', 'Lucas Araújo',
+  'Nenê Graeff', 'Petrópolis', 'Planaltina', 'Roselândia', 'Santa Marta', 'São Cristóvão', 'São José', 'São Luiz Gonzaga',
+  'Valinhos', 'Vera Cruz', 'Victor Issler', 'Vila Luíza', 'Vila Mattos', 'Vila Rodrigues', 'Vila Santa Maria'];
+
+const abertaEm = Date.now();
+const { loja, sabores } = await carregarCardapio();
+const zap = `https://wa.me/${loja.whatsapp}`;
 
 let pedido = {};
 try {
@@ -15,53 +24,82 @@ try {
 // ---------- Cardápio ----------
 function ficha(s) {
   return `
-    <p><strong>Massa:</strong> ${base.MASSA}.</p>
-    ${s.recheio ? `<p><strong>Recheio:</strong> ${s.recheio}.</p>` : ''}
-    <p>${s.cobertura ? `<strong>Cobertura:</strong> ${s.cobertura}.` : `<strong>Farofa:</strong> ${base.FAROFA}.`}</p>
-    <p><strong>Alérgicos: contém trigo, ovo, leite${s.alergicos ? `, ${s.alergicos}` : ''} e derivados.${s.podeConter ? ` Pode conter ${s.podeConter}.` : ''} Contém glúten. Contém lactose.</strong></p>
+    ${s.foto ? `<img class="foto" src="${urlDaFoto(s.foto)}" alt="Cuca de ${esc(s.nome)}" loading="lazy">` : ''}
+    ${s.descricao ? `<p>${esc(s.descricao)}</p>` : ''}
+    <p><strong>Massa:</strong> ${esc(loja.massa)}.</p>
+    ${s.recheio ? `<p><strong>Recheio:</strong> ${esc(s.recheio)}.</p>` : ''}
+    <p>${s.cobertura ? `<strong>Cobertura:</strong> ${esc(s.cobertura)}.` : `<strong>Farofa:</strong> ${esc(loja.farofa)}.`}</p>
+    <p><strong>Alérgicos: contém trigo, ovo, leite${s.alergicos ? `, ${esc(s.alergicos)}` : ''} e derivados.${s.pode_conter ? ` Pode conter ${esc(s.pode_conter)}.` : ''} Contém glúten. Contém lactose.</strong></p>
     ${s.kcal ? `<p>Uma fatia de 100 g tem cerca de ${s.kcal} kcal.</p>` : ''}`;
 }
 
+function promocao(s) {
+  if (precoDe(s, hoje()) === s.preco) return '';
+  const ate = s.promo_ate ? ` até ${s.promo_ate.slice(8)}/${s.promo_ate.slice(5, 7)}` : '';
+  return `<span class="promo"><s>${reais(s.preco)}</s> <strong>${reais(s.promo_preco)}</strong>${ate}</span>`;
+}
+
 const botoes = (nome) => `
-  <div class="botoes" data-nome="${nome}">
-    <button type="button" class="redondo" data-muda="-1" aria-label="Tirar uma cuca: ${nome}">−</button>
+  <div class="botoes" data-nome="${esc(nome)}">
+    <button type="button" class="redondo" data-muda="-1" aria-label="Tirar uma cuca: ${esc(nome)}">−</button>
     <span class="qtd" aria-live="polite"></span>
-    <button type="button" class="redondo mais" data-muda="1" aria-label="Adicionar ao pedido: ${nome}">+</button>
+    <button type="button" class="redondo mais" data-muda="1" aria-label="Adicionar ao pedido: ${esc(nome)}">+</button>
   </div>`;
 
-$('#cardapio').innerHTML = grupos.map((g) => `
-  <section class="grupo" id="p${g.preco}" aria-labelledby="t${g.preco}">
-    <header><h2 class="fita" id="t${g.preco}">${reais(g.preco)}</h2><img src="img/fatia-${g.fatia}.webp" alt="" width="124" height="112" loading="lazy" style="object-fit:contain"></header>
-    <ul class="sabores">${g.sabores.map((s) => `
+const precos = [...new Set(sabores.map((s) => s.preco))].sort((a, b) => a - b);
+const idDo = (preco) => 'p' + String(preco).replace('.', '-');
+$('#cardapio').innerHTML = precos.map((preco) => {
+  const grupo = sabores.filter((s) => s.preco === preco);
+  return `
+  <section class="grupo" id="${idDo(preco)}" aria-labelledby="t${idDo(preco)}">
+    <header><h2 class="fita" id="t${idDo(preco)}">${reais(preco)}</h2><img src="img/fatia-${esc(grupo[0].fatia)}.webp" alt="" width="124" height="112" loading="lazy" style="object-fit:contain"></header>
+    <ul class="sabores">${grupo.map((s) => `
       <li class="sabor">
         <details>
           <summary>
-            <h3>${s.nome}${s.novo ? ' <span class="selo">Novo</span>' : ''}</h3>
-            ${s.de ? `<span class="de" lang="de">${s.de}</span>` : ''}
-            ${s.salgada ? '<span class="aviso-sabor">Salgada</span>' : ''}
-            <span class="ver"></span>
+            ${s.foto ? `<img class="mini" src="${urlDaFoto(s.foto)}" alt="" width="72" height="72" loading="lazy">` : ''}
+            <div>
+              <h3>${esc(s.nome)}${s.novo ? ' <span class="selo">Novo</span>' : ''}</h3>
+              ${promocao(s)}
+              ${s.em_alemao ? `<span class="de" lang="de">${esc(s.em_alemao)}</span>` : ''}
+              ${s.salgada ? '<span class="aviso-sabor">Salgada</span>' : ''}
+              <span class="ver"></span>
+            </div>
           </summary>
           <div class="ficha">${ficha(s)}</div>
         </details>
         ${botoes(s.nome)}
       </li>`).join('')}
     </ul>
-  </section>`).join('');
-$('#atalhos').innerHTML = grupos.map((g) => `<li><a href="#p${g.preco}" aria-label="Cucas de ${reais(g.preco)}">R$ ${g.preco}</a></li>`).join('');
+  </section>`;
+}).join('') || '<p class="nota">Nenhum sabor disponível agora. Fale com a gente pelo WhatsApp.</p>';
+$('#atalhos').innerHTML = precos.map((p) => `<li><a href="#${idDo(p)}" aria-label="Cucas de ${reais(p)}">${reais(p).replace(',00', '')}</a></li>`).join('');
+
+const avisos = [];
+if (loja.aviso && noPrazo(loja.aviso_de, loja.aviso_ate, hoje())) avisos.push(loja.aviso);
+if (loja.desconto_a_partir) avisos.push(`Levando ${loja.desconto_a_partir} cucas ou mais, você ganha ${loja.desconto_percentual}% de desconto.`);
+$('#avisos').replaceChildren(...avisos.map((t) => Object.assign(document.createElement('p'), { textContent: t })));
+$('#avisos').hidden = !avisos.length;
 
 // ---------- Pedido ----------
 const form = $('form'), janela = $('dialog'), campo = form.elements;
-const itens = () => sabores.filter((s) => pedido[s.nome]).map((s) => ({ nome: s.nome, preco: s.preco, qtd: pedido[s.nome] }));
+const itens = () => sabores.filter((s) => pedido[s.nome]).map((s) => ({ id: s.id, nome: s.nome, preco: precoDe(s, hoje()), qtd: pedido[s.nome] }));
 let enderecos = null, carregando = null, dataEscolhida = '';
+let cupom = null; // { codigo, percentual } já conferido
+// Identifica o último pedido enviado, para uma correção não virar outro pedido no histórico.
+let chave = null, mudou = true;
+try { chave = JSON.parse(localStorage.getItem('enviado')); } catch { /* idem */ }
+const jaEnviou = () => !!chave && Date.now() - chave.em < 72e5;
+const codigo = () => chave.id.slice(0, 4).toUpperCase();
 
-campo.bairro.insertAdjacentHTML('beforeend', bairros.map((b) => `<option>${b}</option>`).join('') + '<option value="Outro bairro">Outro (taxa a combinar)</option>');
+campo.bairro.insertAdjacentHTML('beforeend', BAIRROS.map((b) => `<option>${b}</option>`).join('') + '<option value="Outro bairro">Outro (taxa a combinar)</option>');
 
 function entrega() {
   const { bairro, rua, numero } = campo;
   if (campo.modo.value !== 'entrega') return { km: null, taxa: 0 };
   if (!bairro.value || !rua.value.trim() || !numero.value.trim()) return { km: null, taxa: null, falta: true };
   const km = acharKm(enderecos, bairro.value, rua.value, numero.value);
-  return { km, taxa: taxaDeEntrega(km, loja.tele) };
+  return { km, taxa: taxaDeEntrega(km, loja) };
 }
 
 function mostrar() {
@@ -81,21 +119,30 @@ function mostrar() {
   $('#endereco').disabled = !ehEntrega;
   $('#retirada').hidden = ehEntrega;
   $('#campo-troco').hidden = campo.pagamento.value !== 'Dinheiro';
+  const desconto = descontoDe(lista, loja, cupom);
   $('#t-subtotal').textContent = reais(soma);
+  $('#linha-desconto').hidden = !desconto.valor;
+  $('#t-desconto').textContent = `-${reais(desconto.valor)} (${desconto.motivo})`;
   $('#linha-taxa').hidden = !ehEntrega;
   $('#t-taxa').textContent = falta ? 'informe o endereço' : taxa === null ? 'a combinar' : `${precoDaEntrega(taxa)} (${String(km).replace('.', ',')} km)`;
-  $('#t-total').textContent = reais(soma + (taxa ?? 0)) + (ehEntrega && taxa === null ? ' + entrega' : '');
+  $('#t-total').textContent = reais(soma - desconto.valor + (taxa ?? 0)) + (ehEntrega && taxa === null ? ' + entrega' : '');
   $('#dica-taxa').hidden = !ehEntrega;
+  $('#cupom-ok').hidden = !cupom;
+  if (cupom) $('#cupom-ok').textContent = desconto.motivo.startsWith('cupom')
+    ? `Cupom aplicado: ${cupom.percentual}% de desconto.` : 'Seu desconto por quantidade já é igual ou maior. Vale só o maior dos dois.';
+  $('#ja-enviado').hidden = !(jaEnviou() && mudou);
+  if (jaEnviou()) $('#codigo').textContent = codigo();
 }
 
 function listarItens() {
-  $('.itens').innerHTML = itens().map((i) => `<li><span>${i.nome}<small>${reais(i.preco)} cada</small></span>${botoes(i.nome)}</li>`).join('');
+  $('.itens').innerHTML = itens().map((i) => `<li><span>${esc(i.nome)}<small>${reais(i.preco)} cada</small></span>${botoes(i.nome)}</li>`).join('');
 }
 
 function ajustarData() {
-  const agora = agoraEmBrasilia(), min = primeiraData(agora, loja.horaLimite);
+  const agora = agoraEmBrasilia(), min = primeiraData(agora, loja.hora_limite);
   campo.data.min = min;
-  campo.data.value = erroNaData(dataEscolhida, agora, loja.horaLimite) ? min : dataEscolhida;
+  campo.data.max = ultimaData(agora);
+  campo.data.value = erroNaData(dataEscolhida, agora, loja.hora_limite) ? min : dataEscolhida;
   marcar(campo.data, '');
 }
 
@@ -106,6 +153,7 @@ document.addEventListener('click', (e) => {
   pedido[nome] = Math.min(MAX, Math.max(0, (pedido[nome] ?? 0) + Number(b.dataset.muda)));
   if (!pedido[nome]) delete pedido[nome];
   try { localStorage.setItem('pedido', JSON.stringify(pedido)); } catch { /* idem */ }
+  mudou = true;
   $('#enviado').hidden = true;
   if (janela.open && !pedido[nome]) {
     listarItens();
@@ -146,11 +194,33 @@ $('.fechar').addEventListener('click', () => janela.close());
 form.addEventListener('input', (e) => {
   marcar(e.target, '');
   $('#enviado').hidden = true;
+  if (e.target.name === 'cupom') cupom = null;
+  if (e.target.name !== 'reenvio') mudou = true;
   if (e.target.name === 'data') dataEscolhida = campo.data.value;
   if (e.target.name === 'modo' && campo.modo.value === 'entrega') carregarEnderecos();
   if (e.target.name === 'bairro') listarRuas();
   mostrar();
 });
+
+async function aplicarCupom() {
+  const codigo = campo.cupom.value.trim().toUpperCase();
+  if (!codigo) return marcar(campo.cupom, 'Digite o código do cupom.');
+  $('#aplicar').disabled = true;
+  try {
+    const percentual = await conferirCupom(codigo);
+    if (campo.cupom.value.trim().toUpperCase() !== codigo) return; // mudou enquanto conferia
+    cupom = percentual ? { codigo, percentual } : null;
+    marcar(campo.cupom, percentual ? '' : 'Este cupom não existe ou já venceu.');
+    $('#enviado').hidden = true;
+    mostrar();
+  } catch {
+    marcar(campo.cupom, 'Não deu para conferir o cupom agora. Tente de novo.');
+  } finally {
+    $('#aplicar').disabled = false;
+  }
+}
+$('#aplicar').addEventListener('click', aplicarCupom);
+campo.cupom.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); aplicarCupom(); } });
 
 function marcar(el, texto) {
   const erro = document.getElementById('erro-' + el.name);
@@ -164,31 +234,47 @@ form.addEventListener('submit', (e) => {
   e.preventDefault();
   const ehEntrega = campo.modo.value === 'entrega';
   const erros = [
-    [campo.data, erroNaData(campo.data.value, agoraEmBrasilia(), loja.horaLimite)],
+    [campo.data, erroNaData(campo.data.value, agoraEmBrasilia(), loja.hora_limite)],
     [campo.bairro, ehEntrega && !campo.bairro.value && 'Escolha o bairro.'],
     [campo.rua, ehEntrega && !campo.rua.value.trim() && 'Informe a rua.'],
     [campo.numero, ehEntrega && !campo.numero.value.trim() && 'Informe o número.'],
     [campo.nome, !campo.nome.value.trim() && 'Informe seu nome.'],
+    [campo.cupom, campo.cupom.value.trim() && !cupom && 'Toque em Aplicar para usar o cupom, ou apague o código.'],
+    [campo.reenvio[0], jaEnviou() && mudou && !campo.reenvio.value && 'Diga se é uma correção ou outro pedido.'],
   ];
   erros.forEach(([el, t]) => marcar(el, t || ''));
   const primeiro = erros.find(([, t]) => t);
   if (primeiro) return primeiro[0].focus();
 
   const v = (n) => campo[n].value.trim();
-  const texto = mensagem({
-    itens: itens(), ...entrega(), modo: campo.modo.value, data: campo.data.value, nome: v('nome'), bairro: v('bairro'), rua: v('rua'),
-    numero: v('numero'), complemento: v('complemento'), pagamento: campo.pagamento.value,
-    troco: campo.pagamento.value === 'Dinheiro' ? v('troco') : '', obs: v('obs'),
-  });
-  const url = `https://wa.me/${loja.whatsapp}?text=${encodeURIComponent(texto)}`;
+  const correcao = jaEnviou() && mudou && campo.reenvio.value === 'corrigir';
+  const mesmo = jaEnviou() && (correcao || !mudou);
+  chave = { id: mesmo ? chave.id : crypto.randomUUID(), em: Date.now() };
+  try { localStorage.setItem('enviado', JSON.stringify(chave)); } catch { /* idem */ }
+  const lista = itens(), desconto = descontoDe(lista, loja, cupom), { km, taxa } = entrega();
+  const p = {
+    nome: v('nome'), data: campo.data.value, modo: campo.modo.value, bairro: v('bairro'), rua: v('rua'), numero: v('numero'),
+    complemento: v('complemento'), km, pagamento: campo.pagamento.value, troco: campo.pagamento.value === 'Dinheiro' ? v('troco') : '', obs: v('obs'),
+  };
+  const texto = mensagem({ ...p, itens: lista, desconto, taxa, codigo: codigo(), correcao });
+  const total = lista.reduce((t, i) => t + i.qtd * i.preco, 0) - desconto.valor + (taxa ?? 0);
+  const guardar = () => criarPedido({ ...p, chave: chave.id, cupom: cupom?.codigo, total, itens: lista.map(({ id, nome, qtd }) => ({ id, nome, qtd })) });
+  // Sem esperar: o WhatsApp precisa abrir no toque. Se falhar duas vezes, o pedido segue só pela conversa.
+  guardar().catch(() => setTimeout(() => guardar().catch(() => {}), 3000));
+  const url = `${zap}?text=${encodeURIComponent(texto)}`;
   $('#enviado a').href = url;
   $('#enviado').hidden = false;
+  mudou = false;
+  campo.reenvio.forEach((r) => { r.checked = false; });
+  mostrar();
   if (!window.open(url, '_blank')) location.href = url;
 });
 
 $('#limpar').addEventListener('click', () => {
   pedido = {};
-  try { localStorage.removeItem('pedido'); } catch { /* idem */ }
+  chave = cupom = null;
+  campo.cupom.value = '';
+  try { localStorage.removeItem('pedido'); localStorage.removeItem('enviado'); } catch { /* idem */ }
   janela.close();
   mostrar();
   focarCardapio();
@@ -196,16 +282,20 @@ $('#limpar').addEventListener('click', () => {
 
 // ---------- Prazo no topo ----------
 function mostrarPrazo() {
-  $('.prazo').textContent = agoraEmBrasilia().hora < loja.horaLimite
-    ? `Peça até as ${loja.horaLimite}h e receba hoje, por volta ${loja.horaEntrega}.`
-    : `Pedidos feitos agora são para amanhã, por volta ${loja.horaEntrega}.`;
+  $('.prazo').textContent = agoraEmBrasilia().hora < loja.hora_limite
+    ? `Peça até as ${loja.hora_limite}h e receba hoje, por volta ${loja.hora_entrega}.`
+    : `Pedidos feitos agora são para amanhã, por volta ${loja.hora_entrega}.`;
 }
 mostrarPrazo();
-document.addEventListener('visibilitychange', mostrarPrazo);
-document.querySelectorAll('.limite').forEach((el) => { el.textContent = `${loja.horaLimite}h`; });
-$('#hora-entrega').textContent = loja.horaEntrega;
-const t = loja.tele;
-$('#regra-taxa').textContent = `Grátis até ${t.gratisAte} km. Acima disso, ${reais(t.minimo)} até ${t.gratisAte + 1} km e mais ${reais(t.porKm)} a cada km seguinte. Acima de ${t.maxKm} km, combinamos pelo WhatsApp.`;
+document.addEventListener('visibilitychange', () => {
+  mostrarPrazo();
+  // Aba esquecida aberta: recarrega para não mostrar preço antigo.
+  if (!document.hidden && !janela.open && Date.now() - abertaEm > 18e5) location.reload();
+});
+document.querySelectorAll('.limite').forEach((el) => { el.textContent = `${loja.hora_limite}h`; });
+$('#hora-entrega').textContent = loja.hora_entrega;
+$('#regra-taxa').textContent = `Grátis até ${loja.gratis_ate} km. Acima disso, ${reais(loja.minimo)} até ${loja.gratis_ate + 1} km e mais ${reais(loja.por_km)} a cada km seguinte. Acima de ${loja.max_km} km, combinamos pelo WhatsApp.`;
+document.querySelectorAll('.zap').forEach((el) => { el.href = zap; el.textContent = `WhatsApp ${loja.whatsapp.replace(/^55(\d\d)(\d+)(\d{4})$/, '($1) $2-$3')}`; });
 $('#retirada').textContent = `Retirada sem taxa. ${loja.retirada} Combine o horário por lá também.`;
 $('#onde-retirar').textContent = `Sem taxa. ${loja.retirada}`;
 mostrar();

@@ -1,0 +1,30 @@
+# Copia o cardápio do banco para copia.json, usado se o banco sair do ar.
+# As leituras diárias também evitam que o Supabase gratuito pause por falta de uso.
+name: Cópia do cardápio
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  actions: write
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: node ferramentas/copiar-cardapio.mjs
+      - name: Publicar se mudou
+        run: |
+          git diff --quiet copia.json && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Atualiza a cópia do cardápio" copia.json
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      # O GitHub desliga agendamentos após 60 dias sem alterações no repositório; isto renova o prazo.
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/copia.yml/enable"
