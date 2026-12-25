@@ -8,18 +8,15 @@ test('hora de Brasília, inclusive na virada do dia', () => {
   assert.deepEqual(agoraEmBrasilia(new Date('2026-12-26T03:05:00Z')), { dia: '2026-12-26', hora: 0 });
 });
 
-test('pedido até as 17h sai hoje; depois, amanhã; Nata só no sábado', () => {
-  const sexta = (hora) => ({ dia: '2026-12-25', hora }), sabado = (hora) => ({ dia: '2026-12-26', hora });
-  assert.equal(primeiraData(sexta(16), 17, false), '2026-12-25');
-  assert.equal(primeiraData(sexta(17), 17, false), '2026-12-26');
-  assert.equal(primeiraData(sexta(10), 17, true), '2026-12-26');
-  assert.equal(primeiraData(sabado(16), 17, true), '2026-12-26');
-  assert.equal(primeiraData(sabado(17), 17, true), '2027-01-02');
-  assert.match(erroNaData('2026-12-25', sexta(17), 17, false), /amanhã/);
-  assert.match(erroNaData('2026-12-24', sexta(9), 17, false), /passou/);
-  assert.match(erroNaData('2026-12-28', sexta(9), 17, true), /sábado/);
-  assert.equal(erroNaData('2026-12-26', sexta(18), 17, true), '');
-  assert.ok(erroNaData('', sexta(9), 17, false));
+test('pedido até as 17h sai hoje; depois, amanhã', () => {
+  const sexta = (hora) => ({ dia: '2026-12-25', hora });
+  assert.equal(primeiraData(sexta(16), 17), '2026-12-25');
+  assert.equal(primeiraData(sexta(17), 17), '2026-12-26');
+  assert.equal(primeiraData({ dia: '2026-12-31', hora: 20 }, 17), '2027-01-01');
+  assert.match(erroNaData('2026-12-25', sexta(17), 17), /amanhã/);
+  assert.match(erroNaData('2026-12-24', sexta(9), 17), /passou/);
+  assert.equal(erroNaData('2026-12-28', sexta(18), 17), '');
+  assert.ok(erroNaData('', sexta(9), 17));
 });
 
 test('taxa: grátis até 5 km, R$ 6 no sexto, R$ 1,50 por km seguinte, a combinar acima de 10 km', () => {

@@ -39,7 +39,6 @@ $('#cardapio').innerHTML = grupos.map((g) => `
             <h3>${s.nome}${s.novo ? ' <span class="selo">Novo</span>' : ''}</h3>
             ${s.de ? `<span class="de" lang="de">${s.de}</span>` : ''}
             ${s.salgada ? '<span class="aviso-sabor">Salgada</span>' : ''}
-            ${s.soSabado ? '<span class="aviso-sabor">Somente sábado</span>' : ''}
             <span class="ver"></span>
           </summary>
           <div class="ficha">${ficha(s)}</div>
@@ -52,8 +51,7 @@ $('#atalhos').innerHTML = grupos.map((g) => `<li><a href="#p${g.preco}" aria-lab
 
 // ---------- Pedido ----------
 const form = $('form'), janela = $('dialog'), campo = form.elements;
-const itens = () => sabores.filter((s) => pedido[s.nome]).map((s) => ({ nome: s.nome, preco: s.preco, qtd: pedido[s.nome], soSabado: s.soSabado }));
-const temNata = () => itens().some((i) => i.soSabado);
+const itens = () => sabores.filter((s) => pedido[s.nome]).map((s) => ({ nome: s.nome, preco: s.preco, qtd: pedido[s.nome] }));
 let enderecos = null, carregando = null, dataEscolhida = '';
 
 campo.bairro.insertAdjacentHTML('beforeend', bairros.map((b) => `<option>${b}</option>`).join('') + '<option value="Outro bairro">Outro (taxa a combinar)</option>');
@@ -83,7 +81,6 @@ function mostrar() {
   $('#endereco').disabled = !ehEntrega;
   $('#retirada').hidden = ehEntrega;
   $('#campo-troco').hidden = campo.pagamento.value !== 'Dinheiro';
-  $('#aviso-nata').hidden = !temNata();
   $('#t-subtotal').textContent = reais(soma);
   $('#linha-taxa').hidden = !ehEntrega;
   $('#t-taxa').textContent = falta ? 'informe o endereço' : taxa === null ? 'a combinar' : `${precoDaEntrega(taxa)} (${String(km).replace('.', ',')} km)`;
@@ -96,21 +93,20 @@ function listarItens() {
 }
 
 function ajustarData() {
-  const agora = agoraEmBrasilia(), min = primeiraData(agora, loja.horaLimite, temNata());
+  const agora = agoraEmBrasilia(), min = primeiraData(agora, loja.horaLimite);
   campo.data.min = min;
-  campo.data.value = erroNaData(dataEscolhida, agora, loja.horaLimite, temNata()) ? min : dataEscolhida;
+  campo.data.value = erroNaData(dataEscolhida, agora, loja.horaLimite) ? min : dataEscolhida;
   marcar(campo.data, '');
 }
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-muda]');
   if (!b) return;
-  const { nome } = b.parentElement.dataset, tinhaNata = temNata();
+  const { nome } = b.parentElement.dataset;
   pedido[nome] = Math.min(MAX, Math.max(0, (pedido[nome] ?? 0) + Number(b.dataset.muda)));
   if (!pedido[nome]) delete pedido[nome];
   try { localStorage.setItem('pedido', JSON.stringify(pedido)); } catch { /* idem */ }
   $('#enviado').hidden = true;
-  if (tinhaNata !== temNata()) ajustarData();
   if (janela.open && !pedido[nome]) {
     listarItens();
     if (itens().length) $('.itens button:not([hidden])').focus(); else janela.close();
@@ -168,7 +164,7 @@ form.addEventListener('submit', (e) => {
   e.preventDefault();
   const ehEntrega = campo.modo.value === 'entrega';
   const erros = [
-    [campo.data, erroNaData(campo.data.value, agoraEmBrasilia(), loja.horaLimite, temNata())],
+    [campo.data, erroNaData(campo.data.value, agoraEmBrasilia(), loja.horaLimite)],
     [campo.bairro, ehEntrega && !campo.bairro.value && 'Escolha o bairro.'],
     [campo.rua, ehEntrega && !campo.rua.value.trim() && 'Informe a rua.'],
     [campo.numero, ehEntrega && !campo.numero.value.trim() && 'Informe o número.'],

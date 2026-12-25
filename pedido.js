@@ -16,21 +16,15 @@ export function agoraEmBrasilia(d = new Date()) {
 
 const utc = (dia) => new Date(dia + 'T00:00:00Z');
 const somar = (dia, n) => new Date(utc(dia).getTime() + n * 864e5).toISOString().slice(0, 10);
-export const ehSabado = (dia) => utc(dia).getUTCDay() === 6;
 export const porExtenso = (dia) => utc(dia).toLocaleDateString('pt-BR', { timeZone: 'UTC', weekday: 'long', day: '2-digit', month: '2-digit' });
 
-export function primeiraData({ dia, hora }, horaLimite, soSabado) {
-  let d = hora < horaLimite ? dia : somar(dia, 1);
-  while (soSabado && !ehSabado(d)) d = somar(d, 1);
-  return d;
-}
+export const primeiraData = ({ dia, hora }, horaLimite) => (hora < horaLimite ? dia : somar(dia, 1));
 
-export function erroNaData(data, agora, horaLimite, soSabado) {
+export function erroNaData(data, agora, horaLimite) {
   if (!data) return 'Escolha a data.';
-  if (data < primeiraData(agora, horaLimite, false)) {
+  if (data < primeiraData(agora, horaLimite)) {
     return data === agora.dia ? `Pedidos para hoje vão até as ${horaLimite}h. Escolha a partir de amanhã.` : 'Escolha uma data que ainda não passou.';
   }
-  if (soSabado && !ehSabado(data)) return 'A cuca de Nata é feita só aos sábados. Escolha um sábado.';
   return '';
 }
 

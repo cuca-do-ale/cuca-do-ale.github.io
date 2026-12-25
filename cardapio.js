@@ -16,13 +16,13 @@ const FAROFA = 'farinha de trigo, açúcar e manteiga';
 
 // alergicos: o que o sabor tem além de trigo, ovo e leite, que estão em todas.
 // podeConter: depende da marca usada; confira no rótulo.
-// kcal: estimativa por 100 g. novo: mostra o selo. soSabado: só pode ser pedido para sábado.
+// kcal: estimativa por 100 g. novo: mostra o selo.
 export const grupos = [
   { preco: 15, fatia: 'simples', sabores: [
     { nome: 'Sem recheio', de: 'Streuselkuchen', recheio: '', kcal: 390 },
   ] },
   { preco: 20, fatia: 'nata', sabores: [
-    { nome: 'Nata', de: 'Sahne', recheio: 'coco com leite condensado', cobertura: 'nata com açúcar', soSabado: true },
+    { nome: 'Nata', de: 'Sahne', recheio: 'coco com leite condensado', cobertura: 'nata com açúcar' },
   ] },
   { preco: 25, fatia: 'chocolate', sabores: [
     { nome: 'Uva', de: 'Traube', recheio: 'uva', kcal: 280 },
