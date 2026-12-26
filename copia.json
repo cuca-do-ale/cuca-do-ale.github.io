@@ -319,6 +319,27 @@
    "promo_ate": null
   },
   {
+   "id": 24,
+   "nome": "Requeijão",
+   "em_alemao": "",
+   "preco": 30,
+   "ordem": 230,
+   "descricao": "",
+   "recheio": "Requeijao",
+   "cobertura": "",
+   "alergicos": "",
+   "pode_conter": "",
+   "kcal": null,
+   "novo": true,
+   "salgada": false,
+   "disponivel": true,
+   "fatia": "farofa",
+   "foto": null,
+   "promo_preco": null,
+   "promo_de": null,
+   "promo_ate": null
+  },
+  {
    "id": 15,
    "nome": "Prestígio",
    "em_alemao": "Kokos und Schokolade",
