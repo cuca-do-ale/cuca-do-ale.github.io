@@ -40,6 +40,7 @@
   <div id="painel" hidden>
     <nav class="abas" aria-label="Seções do painel">
       <button type="button" data-aba="pedidos">Pedidos</button>
+      <button type="button" data-aba="clientes">Clientes</button>
       <button type="button" data-aba="sabores">Sabores</button>
       <button type="button" data-aba="promocoes">Promoções</button>
       <button type="button" data-aba="loja">Loja</button>
@@ -62,6 +63,30 @@
       <ul class="lista" id="lista-pedidos"></ul>
     </section>
 
+    <section id="clientes" hidden>
+      <h1>Clientes</h1>
+      <div id="premios" hidden>
+        <h2>Prêmios dos clientes</h2>
+        <p class="dica">Cupons pessoais, de uso único. Ficam aqui até serem usados ou vencerem.</p>
+        <ul class="lista" id="lista-premios"></ul>
+      </div>
+      <h2>Enviar promoção</h2>
+      <label class="campo">Divulgar<select id="divulgar"></select></label>
+      <label class="campo">Mensagem<textarea id="texto-promo" maxlength="900" rows="8"></textarea></label>
+      <p class="dica">{nome} vira o primeiro nome do cliente. Toque em Enviar em cada um: o WhatsApp abre com a mensagem pronta e você confirma.</p>
+      <div class="dupla-igual">
+        <label class="campo">Para quem<select id="filtro">
+          <option value="todos">Todos os clientes</option>
+          <option value="mes">Compraram cucas este mês</option>
+          <option value="sumidos">Não compram há alguns dias</option>
+          <option value="indicaram">Já indicaram amigos</option>
+        </select></label>
+        <label class="campo" id="campo-n"><span id="rotulo-n"></span><input type="number" id="filtro-n" min="1" max="999" inputmode="numeric"></label>
+      </div>
+      <p id="resumo-clientes" role="status"></p>
+      <ul class="lista" id="lista-clientes"></ul>
+    </section>
+
     <section id="sabores" hidden>
       <h1>Sabores</h1>
       <button type="button" class="principal" id="novo-sabor">Novo sabor</button>
@@ -70,7 +95,7 @@
 
     <section id="promocoes" hidden>
       <h1>Promoções</h1>
-      <p class="dica">Desconto por quantidade e cupom não se somam: vale o maior. O preço promocional já entra antes deles.</p>
+      <p class="dica">Os descontos não se somam: vale o maior. O preço promocional já entra antes deles.</p>
 
       <form id="f-aviso">
         <h2>Aviso no topo</h2>
@@ -91,6 +116,30 @@
         </div>
         <p class="dica">Para desligar, deixe os dois campos vazios e salve.</p>
         <button class="principal">Salvar desconto</button>
+      </form>
+
+      <form id="f-fidelidade">
+        <h2>Fidelidade</h2>
+        <p class="dica">Quem leva essa quantidade no mês ganha um cupom pessoal para uma cuca do próximo pedido. Um por mês, contado quando você marca o pedido como entregue.</p>
+        <div class="dupla-igual">
+          <label class="campo">Cucas no mês<input type="number" name="fidelidade_cucas" min="1" max="100" inputmode="numeric" placeholder="Ex.: 2"></label>
+          <label class="campo">Desconto (%)<input type="number" name="fidelidade_percentual" min="1" max="90" inputmode="numeric"></label>
+        </div>
+        <p class="dica">Para desligar, deixe os dois campos vazios e salve.</p>
+        <button class="principal">Salvar fidelidade</button>
+      </form>
+
+      <form id="f-indicacao">
+        <h2>Indicação de amigos</h2>
+        <p class="dica">O amigo informa o WhatsApp de quem indicou. A indicação conta quando a primeira compra dele é entregue.</p>
+        <div class="dupla-igual">
+          <label class="campo">Amigos para ganhar<input type="number" name="indicacao_amigos" min="1" max="100" inputmode="numeric" placeholder="Ex.: 3"></label>
+          <label class="campo">Desconto de quem indicou (%)<input type="number" name="indicacao_percentual" min="1" max="90" inputmode="numeric"></label>
+          <label class="campo">Desconto do amigo (%)<input type="number" name="amigo_percentual" min="1" max="90" inputmode="numeric"></label>
+          <label class="campo">Validade dos cupons (dias)<input type="number" name="premio_dias" min="1" max="365" inputmode="numeric" required></label>
+        </div>
+        <p class="dica">Os descontos valem em uma cuca, a de menor preço do pedido. A validade vale também para a fidelidade. Para desligar, esvazie os três primeiros campos e salve.</p>
+        <button class="principal">Salvar indicação</button>
       </form>
 
       <form id="f-promo">

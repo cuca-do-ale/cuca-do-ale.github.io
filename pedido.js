@@ -53,20 +53,39 @@ export function taxaDeEntrega(km, loja) { // null = a combinar
 export const noPrazo = (de, ate, dia) => (!de || de <= dia) && (!ate || dia <= ate);
 export const precoDe = (s, dia) => (s.promo_preco && noPrazo(s.promo_de, s.promo_ate, dia) ? s.promo_preco : s.preco);
 
-// Vale o maior desconto; eles não se somam.
-export function descontoDe(itens, loja, cupom) {
-  const qtd = itens.reduce((t, i) => t + i.qtd, 0), centavos = itens.reduce((t, i) => t + i.qtd * Math.round(i.preco * 100), 0);
-  let pct = 0, motivo = '';
-  if (loja.desconto_a_partir && qtd >= loja.desconto_a_partir) { pct = loja.desconto_percentual; motivo = `${loja.desconto_a_partir} cucas ou mais`; }
-  if (cupom && cupom.percentual > pct) { pct = cupom.percentual; motivo = `cupom ${cupom.codigo}`; }
-  return { valor: Math.round((centavos * pct) / 100) / 100, motivo };
+// Vale o maior desconto em reais; eles não se somam. A mesma conta está em privado.criar_pedido, no banco.
+// cupom: { codigo, percentual, uma_cuca }; amigo: percentual da indicação, na cuca mais barata.
+export function descontoDe(itens, loja, cupom, amigo) {
+  const qtd = itens.reduce((t, i) => t + i.qtd, 0), precos = itens.map((i) => Math.round(i.preco * 100));
+  const tudo = itens.reduce((t, i, n) => t + i.qtd * precos[n], 0), uma = itens.length ? Math.min(...precos) : 0;
+  const opcoes = [];
+  if (loja.desconto_a_partir && qtd >= loja.desconto_a_partir) opcoes.push([tudo, loja.desconto_percentual, `${loja.desconto_a_partir} cucas ou mais`]);
+  if (cupom) opcoes.push([cupom.uma_cuca ? uma : tudo, cupom.percentual, `cupom ${cupom.codigo}${cupom.uma_cuca ? ' em uma cuca' : ''}`]);
+  if (amigo) opcoes.push([uma, amigo, 'indicação, em uma cuca']);
+  return opcoes.reduce((melhor, [base, pct, motivo]) => {
+    const valor = Math.round((base * pct) / 100) / 100;
+    return valor > melhor.valor ? { valor, motivo } : melhor;
+  }, { valor: 0, motivo: '' });
 }
+
+// WhatsApp brasileiro só com dígitos (55 + DDD + número), ou '' se não der para entender. Sem DDD, vale o 54.
+export function lerTelefone(texto) {
+  let n = texto.replace(/\D/g, '').replace(/^0+/, '');
+  if (n.length >= 12 && n.startsWith('55')) n = n.slice(2);
+  if (n.length === 8 || n.length === 9) n = '54' + n;
+  return /^[1-9]{2}(9\d{8}|[2-5]\d{7})$/.test(n) ? '55' + n : '';
+}
+// Número de outro país: aceito para falar com o cliente, mas fora da fidelidade e das indicações.
+export const telefoneDeFora = (texto) => /^\s*\+(?!\s*55)/.test(texto) && /^\d{8,15}$/.test(texto.replace(/\D/g, ''));
+export const mostrarTelefone = (t) => t.replace(/^55(\d\d)(\d+)(\d{4})$/, '($1) $2-$3');
 
 export function mensagem(p) {
   const l = [`*${p.correcao ? 'Correção do pedido' : 'Pedido'} Cuca do Alê* #${p.codigo}`, ''];
   for (const i of p.itens) l.push(`${i.qtd}x ${i.nome}: ${reais(i.qtd * i.preco)}`);
   if (p.desconto.valor) l.push(`Desconto (${p.desconto.motivo}): -${reais(p.desconto.valor)}`);
-  l.push('', `*Nome:* ${p.nome}`, `*Data:* ${porExtenso(p.data)}`);
+  l.push('', `*Nome:* ${p.nome}`, `*WhatsApp:* ${p.telefone ? mostrarTelefone(p.telefone) : p.telefoneDigitado}`);
+  if (p.indicado_por) l.push(`*Indicação de:* ${mostrarTelefone(p.indicado_por)}`);
+  l.push(`*Data:* ${porExtenso(p.data)}`);
   if (p.modo === 'entrega') {
     l.push(`*Entrega:* ${p.rua}, ${p.numero}${p.complemento ? ` (${p.complemento})` : ''}, ${p.bairro}`);
     l.push(`*Taxa de entrega:* ${p.taxa === null ? 'a combinar' : `${precoDaEntrega(p.taxa)} (${String(p.km).replace('.', ',')} km, estimativa)`}`);

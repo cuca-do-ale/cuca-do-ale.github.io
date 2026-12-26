@@ -10,13 +10,13 @@ section form { border-top: var(--linha); margin-top: 28px; }
 section > form:first-of-type { border: 0; margin-top: 0; }
 main form .principal, section > .principal { width: 100%; margin-top: 18px; }
 .principal:disabled { opacity: .6; }
-.abas { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--creme); border-bottom: 2px solid var(--marrom); }
-.abas button { min-height: 50px; padding: 0 2px; border: 0; background: none; font-weight: 500; }
+.abas { position: sticky; top: 0; z-index: 3; display: flex; overflow-x: auto; background: var(--creme); border-bottom: 2px solid var(--marrom); }
+.abas button { flex: 1 0 auto; min-height: 50px; padding: 0 6px; border: 0; background: none; font-weight: 500; }
 .abas [aria-current] { background: var(--marrom); color: var(--creme); border-radius: 8px 8px 0 0; }
 .linha { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; }
 .linha .secundario { width: auto; padding: 0 18px; }
 .dupla-igual { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr)); column-gap: 12px; align-items: end; }
-#estado, #resumo { margin: 14px 0; font-weight: 600; }
+#estado, #resumo, #resumo-clientes { margin: 14px 0; font-weight: 600; }
 .lista { list-style: none; margin: 16px 0 0; padding: 0; }
 .lista > li { padding: 14px 0; border-top: var(--linha); overflow-wrap: anywhere; }
 .pedido > header { display: flex; justify-content: space-between; gap: 12px; }
@@ -35,10 +35,12 @@ main form .principal, section > .principal { width: 100%; margin-top: 18px; }
 .item img.desenho { object-fit: contain; }
 .item small, .pedido small { font-size: 1rem; display: block; }
 .item .fora { color: var(--cereja); font-weight: 600; }
-.marca { display: flex; align-items: center; gap: 12px; min-height: 48px; margin-top: 6px; font-weight: 500; }
-.marca input { width: 24px; height: 24px; accent-color: var(--marrom); }
 .maiusculas { text-transform: uppercase; }
 input[type=file] { padding: 10px; }
 #previa { margin-top: 12px; }
 #recado { position: fixed; inset: auto 16px calc(20px + env(safe-area-inset-bottom)); width: auto; max-width: 560px; margin: 0 auto; padding: 14px 18px; border: 0; border-radius: 10px; background: var(--tinta); color: var(--creme); font-weight: 500; }
 #recado.erro-recado { background: var(--cereja); color: #fff; }
+.cliente .acoes { grid-template-columns: 1fr auto; align-items: center; }
+.cliente .secundario, .premio .secundario { width: auto; padding: 0 18px; }
+.cliente p, .premio p { margin-top: 2px; }
+.avisar { min-height: 44px; padding: 0; border: 0; background: none; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }

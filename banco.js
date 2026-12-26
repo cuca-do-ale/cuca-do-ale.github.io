@@ -18,8 +18,9 @@ export async function carregarCardapio() {
   }
 }
 
-export const conferirCupom = (codigo) => fetch(`${URL_BANCO}/rest/v1/rpc/conferir_cupom`, {
-  method: 'POST', headers: cabecalho, body: JSON.stringify({ codigo }), signal: prazo(8000),
+// { percentual, uma_cuca }, ou null se não valer.
+export const conferirCupom = (codigo, chave) => fetch(`${URL_BANCO}/rest/v1/rpc/ver_cupom`, {
+  method: 'POST', headers: cabecalho, body: JSON.stringify({ codigo, chave }), signal: prazo(8000),
 }).then(json);
 
 // keepalive: termina de enviar mesmo com a página trocando para o WhatsApp.

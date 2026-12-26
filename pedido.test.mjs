@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { acharKm, agoraEmBrasilia, descontoDe, erroNaData, mensagem, precoDe, primeiraData, taxaDeEntrega } from './pedido.js';
+import { acharKm, agoraEmBrasilia, descontoDe, erroNaData, lerTelefone, mensagem, precoDe, primeiraData, taxaDeEntrega, telefoneDeFora } from './pedido.js';
 
 test('hora de Brasília, inclusive na virada do dia', () => {
   assert.deepEqual(agoraEmBrasilia(new Date('2026-12-26T02:30:00Z')), { dia: '2026-12-25', hora: 23 });
@@ -39,10 +39,10 @@ test('distância pela rua e número, com o bairro como reserva', () => {
 });
 
 test('mensagem soma a taxa, ou avisa que falta combinar', () => {
-  const p = { codigo: 'A3F9', desconto: { valor: 0, motivo: '' }, itens: [{ nome: 'Uva', qtd: 2, preco: 25 }], nome: 'Ana', data: '2026-12-26', modo: 'entrega', rua: 'Rua Morom', numero: '10',
+  const p = { codigo: 'A3F9', desconto: { valor: 0, motivo: '' }, itens: [{ nome: 'Uva', qtd: 2, preco: 25 }], nome: 'Ana', telefone: '5554996595252', data: '2026-12-26', modo: 'entrega', rua: 'Rua Morom', numero: '10',
     bairro: 'Centro', km: 3.4, taxa: 10, pagamento: 'Dinheiro', troco: 'R$ 100' };
   const m = mensagem(p);
-  for (const s of ['#A3F9', '2x Uva: R$ 50,00', 'sábado', 'R$ 10,00 (3,4 km', 'troco para R$ 100', '*Total: R$ 60,00*']) assert.ok(m.includes(s), s + '\n' + m);
+  for (const s of ['#A3F9', '(54) 99659-5252', '2x Uva: R$ 50,00', 'sábado', 'R$ 10,00 (3,4 km', 'troco para R$ 100', '*Total: R$ 60,00*']) assert.ok(m.includes(s), s + '\n' + m);
   const comDesconto = mensagem({ ...p, desconto: { valor: 5, motivo: 'cupom X' } });
   assert.ok(comDesconto.includes('Desconto (cupom X): -R$ 5,00') && comDesconto.includes('*Total: R$ 55,00*'));
   assert.ok(mensagem({ ...p, taxa: 0 }).includes('Grátis (3,4 km'));
@@ -64,6 +64,11 @@ test('vale o maior desconto, sem somar', () => {
   assert.deepEqual(descontoDe(itens(3), loja, { codigo: 'CUCA20', percentual: 20 }), { valor: 15.3, motivo: 'cupom CUCA20' });
   assert.equal(descontoDe(itens(3), loja, { codigo: 'X', percentual: 5 }).valor, 7.65);
   assert.equal(descontoDe(itens(9), { desconto_a_partir: null }).valor, 0);
+  const varios = [{ qtd: 2, preco: 25 }, { qtd: 1, preco: 20 }], premio = { codigo: 'P', percentual: 50, uma_cuca: true };
+  assert.deepEqual(descontoDe(varios, {}, premio), { valor: 10, motivo: 'cupom P em uma cuca' });
+  assert.deepEqual(descontoDe(varios, {}, null, 20), { valor: 4, motivo: 'indicação, em uma cuca' });
+  assert.equal(descontoDe(varios, loja, { ...premio, percentual: 30 }, 20).motivo, '3 cucas ou mais');
+  assert.equal(descontoDe([], {}, premio, 20).valor, 0);
 });
 
 test('a cópia de segurança do cardápio está completa', () => {
@@ -75,4 +80,12 @@ test('a cópia de segurança do cardápio está completa', () => {
 test('data com o ano errado é recusada, como no banco', () => {
   assert.equal(erroNaData('2027-10-03', { dia: '2026-10-02', hora: 10 }, 17), '');
   assert.notEqual(erroNaData('2028-10-02', { dia: '2026-10-02', hora: 10 }, 17), '');
+});
+
+test('WhatsApp digitado de vários jeitos vira o mesmo número', () => {
+  for (const t of ['(54) 99659-5252', '54996595252', '+55 54 99659-5252', '054 99659 5252', '99659-5252']) assert.equal(lerTelefone(t), '5554996595252', t);
+  assert.equal(lerTelefone('54 3311-2233'), '555433112233');
+  assert.ok(telefoneDeFora('+595 981 123456') && !telefoneDeFora('+55 54 99659-525') && !telefoneDeFora('595981123456'));
+  assert.equal(lerTelefone('(55) 99999-1234'), '5555999991234'); // DDD 55, de Santa Maria
+  for (const t of ['', '123', 'abc', '5499999123', '9659-5252', '+595 981 123456', '54 1234-5678', '1234567890123456']) assert.equal(lerTelefone(t), '', t);
 });

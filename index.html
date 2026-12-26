@@ -69,6 +69,8 @@
       <dt>Entrega em Passo Fundo</dt><dd id="regra-taxa">A taxa depende da distância e é combinada pelo WhatsApp.</dd>
       <dt>Retirada</dt><dd id="onde-retirar">Sem taxa. Combine pelo WhatsApp.</dd>
       <dt>Pagamento</dt><dd>Pix, cartão ou dinheiro.</dd>
+      <dt class="fidelidade" hidden>Volte sempre</dt><dd class="fidelidade" hidden></dd>
+      <dt class="indicacao" hidden>Indique amigos</dt><dd class="indicacao" hidden></dd>
     </dl>
   </section>
 </main>
@@ -130,7 +132,17 @@
       <legend>Seus dados</legend>
       <label class="campo">Nome<input name="nome" autocomplete="name" maxlength="60" aria-describedby="erro-nome"></label>
       <p class="erro" id="erro-nome" hidden></p>
+      <label class="campo">Seu WhatsApp<input type="tel" name="telefone" autocomplete="tel-national" maxlength="20" placeholder="(54) 99999-9999" aria-describedby="erro-telefone"></label>
+      <p class="erro" id="erro-telefone" hidden></p>
+      <label class="marca"><input type="checkbox" name="aceita_promo">Quero receber promoções da Cuca do Alê pelo WhatsApp</label>
       <label class="campo">Observações (opcional)<textarea name="obs" maxlength="300"></textarea></label>
+    </fieldset>
+
+    <fieldset id="quem-indicou" hidden>
+      <legend>Alguém te indicou?</legend>
+      <label class="campo">WhatsApp de quem indicou (opcional)<input type="tel" name="indicado_por" autocomplete="off" maxlength="20" aria-describedby="erro-indicado_por dica-amigo"></label>
+      <p class="erro" id="erro-indicado_por" hidden></p>
+      <p class="dica" id="dica-amigo"></p>
     </fieldset>
 
     <fieldset>
@@ -160,7 +172,7 @@
       <p class="dica">Falta um passo: toque em enviar na conversa do WhatsApp. Se ela não abriu, <a target="_blank" rel="noopener">abra por aqui</a>.</p>
       <button type="button" class="secundario" id="limpar">Já enviei, limpar pedido</button>
     </div>
-    <p class="dica">Seu pedido, com nome e endereço, vai pelo WhatsApp e fica guardado para organizar as entregas. Só a Cuca do Alê vê. Para apagar, peça pelo WhatsApp.</p>
+    <p class="dica">Seu pedido, com nome, WhatsApp e endereço, fica guardado para organizar as entregas e os descontos. Só a Cuca do Alê vê. Para apagar ou parar de receber promoções, peça pelo WhatsApp.</p>
     <p class="dica">Distâncias: IBGE (Censo 2022), © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> e OSRM.</p>
   </form>
 </dialog>

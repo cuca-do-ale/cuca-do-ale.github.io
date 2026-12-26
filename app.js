@@ -1,5 +1,5 @@
 import { carregarCardapio, conferirCupom, criarPedido, urlDaFoto } from './banco.js';
-import { acharKm, agoraEmBrasilia, descontoDe, erroNaData, mensagem, noPrazo, precoDaEntrega, precoDe, primeiraData, reais, taxaDeEntrega, ultimaData } from './pedido.js';
+import { acharKm, agoraEmBrasilia, descontoDe, erroNaData, lerTelefone, mensagem, mostrarTelefone, noPrazo, precoDaEntrega, precoDe, primeiraData, reais, taxaDeEntrega, telefoneDeFora, ultimaData } from './pedido.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -85,7 +85,7 @@ $('#avisos').hidden = !avisos.length;
 const form = $('form'), janela = $('dialog'), campo = form.elements;
 const itens = () => sabores.filter((s) => pedido[s.nome]).map((s) => ({ id: s.id, nome: s.nome, preco: precoDe(s, hoje()), qtd: pedido[s.nome] }));
 let enderecos = null, carregando = null, dataEscolhida = '';
-let cupom = null; // { codigo, percentual } já conferido
+let cupom = null; // { codigo, percentual, uma_cuca } já conferido
 // Identifica o último pedido enviado, para uma correção não virar outro pedido no histórico.
 let chave = null, mudou = true;
 try { chave = JSON.parse(localStorage.getItem('enviado')); } catch { /* idem */ }
@@ -100,6 +100,12 @@ function entrega() {
   if (!bairro.value || !rua.value.trim() || !numero.value.trim()) return { km: null, taxa: null, falta: true };
   const km = acharKm(enderecos, bairro.value, rua.value, numero.value);
   return { km, taxa: taxaDeEntrega(km, loja) };
+}
+
+// O banco confere se é mesmo a primeira compra; aqui não dá para saber sem expor quem é cliente.
+function descontoAmigo() {
+  const quem = lerTelefone(campo.indicado_por.value);
+  return quem && quem !== lerTelefone(campo.telefone.value) ? loja.amigo_percentual : null;
 }
 
 function mostrar() {
@@ -119,7 +125,7 @@ function mostrar() {
   $('#endereco').disabled = !ehEntrega;
   $('#retirada').hidden = ehEntrega;
   $('#campo-troco').hidden = campo.pagamento.value !== 'Dinheiro';
-  const desconto = descontoDe(lista, loja, cupom);
+  const desconto = descontoDe(lista, loja, cupom, descontoAmigo());
   $('#t-subtotal').textContent = reais(soma);
   $('#linha-desconto').hidden = !desconto.valor;
   $('#t-desconto').textContent = `-${reais(desconto.valor)} (${desconto.motivo})`;
@@ -129,7 +135,7 @@ function mostrar() {
   $('#dica-taxa').hidden = !ehEntrega;
   $('#cupom-ok').hidden = !cupom;
   if (cupom) $('#cupom-ok').textContent = desconto.motivo.startsWith('cupom')
-    ? `Cupom aplicado: ${cupom.percentual}% de desconto.` : 'Seu desconto por quantidade já é igual ou maior. Vale só o maior dos dois.';
+    ? `Cupom aplicado: ${cupom.percentual}% de desconto${cupom.uma_cuca ? ' em uma cuca, a de menor preço' : ''}.` : 'Você já tem um desconto igual ou maior neste pedido. Vale só o maior.';
   $('#ja-enviado').hidden = !(jaEnviou() && mudou);
   if (jaEnviou()) $('#codigo').textContent = codigo();
 }
@@ -207,10 +213,10 @@ async function aplicarCupom() {
   if (!codigo) return marcar(campo.cupom, 'Digite o código do cupom.');
   $('#aplicar').disabled = true;
   try {
-    const percentual = await conferirCupom(codigo);
+    const valido = await conferirCupom(codigo, jaEnviou() ? chave.id : null);
     if (campo.cupom.value.trim().toUpperCase() !== codigo) return; // mudou enquanto conferia
-    cupom = percentual ? { codigo, percentual } : null;
-    marcar(campo.cupom, percentual ? '' : 'Este cupom não existe ou já venceu.');
+    cupom = valido && { codigo, ...valido };
+    marcar(campo.cupom, valido ? '' : 'Este cupom não existe, já venceu ou já foi usado.');
     $('#enviado').hidden = true;
     mostrar();
   } catch {
@@ -230,33 +236,47 @@ function marcar(el, texto) {
   if (texto) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
 }
 
+function erroNaIndicacao() {
+  const texto = campo.indicado_por.value.trim(), quem = lerTelefone(texto);
+  if (!texto) return '';
+  if (!quem) return 'Confira o número, com DDD, ou deixe em branco.';
+  return quem === lerTelefone(campo.telefone.value) ? 'Informe o WhatsApp de quem indicou, não o seu.' : '';
+}
+// Mostra o número como foi entendido, para o cliente conferir o DDD.
+for (const el of [campo.telefone, campo.indicado_por]) el.addEventListener('change', () => { const t = lerTelefone(el.value); if (t) el.value = mostrarTelefone(t); });
+
 form.addEventListener('submit', (e) => {
   e.preventDefault();
   const ehEntrega = campo.modo.value === 'entrega';
+  const correcao = jaEnviou() && mudou && campo.reenvio.value === 'corrigir';
+  const mesmo = jaEnviou() && (correcao || !mudou);
   const erros = [
     [campo.data, erroNaData(campo.data.value, agoraEmBrasilia(), loja.hora_limite)],
     [campo.bairro, ehEntrega && !campo.bairro.value && 'Escolha o bairro.'],
     [campo.rua, ehEntrega && !campo.rua.value.trim() && 'Informe a rua.'],
     [campo.numero, ehEntrega && !campo.numero.value.trim() && 'Informe o número.'],
     [campo.nome, !campo.nome.value.trim() && 'Informe seu nome.'],
+    [campo.telefone, !lerTelefone(campo.telefone.value) && !telefoneDeFora(campo.telefone.value) && 'Confira seu WhatsApp: DDD e número completo.'],
+    [campo.indicado_por, erroNaIndicacao()],
     [campo.cupom, campo.cupom.value.trim() && !cupom && 'Toque em Aplicar para usar o cupom, ou apague o código.'],
+    [campo.cupom, (!jaEnviou() || campo.reenvio.value === 'outro') && cupom?.uma_cuca && chave?.cupom === cupom.codigo && 'Este cupom vale uma vez e já está no seu pedido anterior. Apague o código.'],
     [campo.reenvio[0], jaEnviou() && mudou && !campo.reenvio.value && 'Diga se é uma correção ou outro pedido.'],
   ];
-  erros.forEach(([el, t]) => marcar(el, t || ''));
+  erros.forEach(([el]) => marcar(el, ''));
+  erros.filter(([, t]) => t).forEach(([el, t]) => marcar(el, t));
   const primeiro = erros.find(([, t]) => t);
   if (primeiro) return primeiro[0].focus();
 
   const v = (n) => campo[n].value.trim();
-  const correcao = jaEnviou() && mudou && campo.reenvio.value === 'corrigir';
-  const mesmo = jaEnviou() && (correcao || !mudou);
   chave = { id: mesmo ? chave.id : crypto.randomUUID(), em: Date.now() };
-  try { localStorage.setItem('enviado', JSON.stringify(chave)); } catch { /* idem */ }
-  const lista = itens(), desconto = descontoDe(lista, loja, cupom), { km, taxa } = entrega();
+  const lista = itens(), desconto = descontoDe(lista, loja, cupom, descontoAmigo()), { km, taxa } = entrega();
   const p = {
-    nome: v('nome'), data: campo.data.value, modo: campo.modo.value, bairro: v('bairro'), rua: v('rua'), numero: v('numero'),
+    nome: v('nome'), telefone: lerTelefone(v('telefone')), aceita_promo: campo.aceita_promo.checked, indicado_por: lerTelefone(v('indicado_por')), data: campo.data.value, modo: campo.modo.value, bairro: v('bairro'), rua: v('rua'), numero: v('numero'),
     complemento: v('complemento'), km, pagamento: campo.pagamento.value, troco: campo.pagamento.value === 'Dinheiro' ? v('troco') : '', obs: v('obs'),
   };
-  const texto = mensagem({ ...p, itens: lista, desconto, taxa, codigo: codigo(), correcao });
+  if (cupom && desconto.motivo.startsWith('cupom')) chave.cupom = cupom.codigo;
+  try { localStorage.setItem('enviado', JSON.stringify(chave)); } catch { /* idem */ }
+  const texto = mensagem({ ...p, telefoneDigitado: v('telefone'), itens: lista, desconto, taxa, codigo: codigo(), correcao });
   const total = lista.reduce((t, i) => t + i.qtd * i.preco, 0) - desconto.valor + (taxa ?? 0);
   const guardar = () => criarPedido({ ...p, chave: chave.id, cupom: cupom?.codigo, total, itens: lista.map(({ id, nome, qtd }) => ({ id, nome, qtd })) });
   // Sem esperar: o WhatsApp precisa abrir no toque. Se falhar duas vezes, o pedido segue só pela conversa.
@@ -295,7 +315,18 @@ document.addEventListener('visibilitychange', () => {
 document.querySelectorAll('.limite').forEach((el) => { el.textContent = `${loja.hora_limite}h`; });
 $('#hora-entrega').textContent = loja.hora_entrega;
 $('#regra-taxa').textContent = `Grátis até ${loja.gratis_ate} km. Acima disso, ${reais(loja.minimo)} até ${loja.gratis_ate + 1} km e mais ${reais(loja.por_km)} a cada km seguinte. Acima de ${loja.max_km} km, combinamos pelo WhatsApp.`;
-document.querySelectorAll('.zap').forEach((el) => { el.href = zap; el.textContent = `WhatsApp ${loja.whatsapp.replace(/^55(\d\d)(\d+)(\d{4})$/, '($1) $2-$3')}`; });
+document.querySelectorAll('.zap').forEach((el) => { el.href = zap; el.textContent = `WhatsApp ${mostrarTelefone(loja.whatsapp)}`; });
 $('#retirada').textContent = `Retirada sem taxa. ${loja.retirada} Combine o horário por lá também.`;
 $('#onde-retirar').textContent = `Sem taxa. ${loja.retirada}`;
+function explicarPrograma(classe, texto) {
+  document.querySelectorAll(classe).forEach((el) => { el.hidden = false; });
+  $('dd' + classe).textContent = texto;
+}
+if (loja.fidelidade_cucas) explicarPrograma('.fidelidade', `Levou ${plural(loja.fidelidade_cucas)} no mês? Você ganha um cupom de ${loja.fidelidade_percentual}% em uma cuca do próximo pedido.`);
+if (loja.indicacao_amigos) {
+  const n = loja.indicacao_amigos;
+  explicarPrograma('.indicacao', `A cada ${n === 1 ? 'amigo que comprar' : `${n} amigos que comprarem`} e informar${n === 1 ? '' : 'em'} o seu WhatsApp, você ganha um cupom de ${loja.indicacao_percentual}% em uma cuca.${loja.amigo_percentual ? ` Cada amigo ganha ${loja.amigo_percentual}% em uma cuca na primeira compra.` : ''}`);
+  $('#quem-indicou').hidden = false;
+  $('#dica-amigo').textContent = loja.amigo_percentual ? `Na sua primeira compra, você ganha ${loja.amigo_percentual}% de desconto em uma cuca.` : 'Quem te indicou fica mais perto de ganhar um desconto.';
+}
 mostrar();
