@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: https://pgxqnjvweecxgojwgtpi.supabase.co; connect-src https://pgxqnjvweecxgojwgtpi.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: https://pgxqnjvweecxgojwgtpi.supabase.co; connect-src https://pgxqnjvweecxgojwgtpi.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Painel da Cuca do Alê</title>
 <meta name="theme-color" content="#fdeccd">
 <link rel="icon" href="../img/icone.png">
+<link rel="manifest" href="painel.webmanifest">
 <link rel="apple-touch-icon" href="../img/icone.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vollkorn:ital,wght@0,400..600;1,400..600&display=swap">
 <link rel="stylesheet" href="../estilo.css">
@@ -49,6 +50,7 @@
 
     <section id="pedidos" hidden>
       <h1>Pedidos</h1>
+      <button type="button" class="secundario ligar-avisos" hidden>Receber aviso de pedido neste aparelho</button>
       <div class="linha">
         <label class="campo">Mostrar<select id="periodo">
           <option value="abertos">Em aberto</option>
@@ -188,6 +190,13 @@
         <label class="campo">Farofa<input name="farofa" maxlength="300" required></label>
         <button class="principal">Salvar loja</button>
       </form>
+      <h2>Aviso de pedido</h2>
+      <p id="estado-avisos"></p>
+      <button type="button" class="secundario ligar-avisos" hidden>Receber aviso de pedido neste aparelho</button>
+      <div id="avisos-ligados" class="dupla-igual" hidden>
+        <button type="button" class="secundario" id="testar-aviso">Enviar um teste</button>
+        <button type="button" class="secundario" id="desligar-avisos">Desligar</button>
+      </div>
       <form id="f-senha">
         <h2>Sua conta</h2>
         <label class="campo">Nova senha<input type="password" name="senha" minlength="10" autocomplete="new-password" required></label>

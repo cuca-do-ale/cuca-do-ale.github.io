@@ -108,6 +108,7 @@ aoEnviar('#entrar', async (f) => {
   await abrir();
 });
 document.querySelectorAll('.sair').forEach((b) => b.addEventListener('click', () => tentar(b, async () => {
+  await desligarAvisos().catch(console.error); // aparelho sem login não recebe nome de cliente
   await ok(db.auth.signOut({ scope: 'local' }).then(({ error }) => ({ error })));
 })));
 
@@ -118,6 +119,7 @@ async function abrir() {
   $('#entrar').hidden = !!session;
   $('#sem-acesso').hidden = !session || !!loja;
   $('#painel').hidden = !loja;
+  (loja ? mostrarAvisos(true) : inscricao().then((s) => s?.unsubscribe())).catch(console.error);
   if (loja) await irPara(['pedidos', 'clientes', 'sabores', 'promocoes', 'loja'].find((a) => '#' + a === location.hash) ?? 'pedidos');
 }
 
@@ -140,6 +142,59 @@ async function irPara(aba) {
   }
 }
 document.querySelectorAll('[data-aba]').forEach((b) => b.addEventListener('click', () => tentar(null, async () => { scrollTo(0, 0); await irPara(b.dataset.aba); })));
+
+// ---------- Aviso de pedido ----------
+const temAvisos = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const inscricao = async () => (await navigator.serviceWorker?.getRegistration('./'))?.pushManager?.getSubscription();
+const guardarAparelho = async (s) => {
+  const { endpoint, keys } = s.toJSON(), { data: { session } } = await db.auth.getSession();
+  await ok(db.from('aparelhos').upsert({ endpoint, p256dh: keys.p256dh, auth: keys.auth, user_id: session.user.id }));
+};
+
+async function mostrarAvisos(sincronizar) {
+  const s = temAvisos && Notification.permission === 'granted' ? await inscricao() : null;
+  if (s && sincronizar) await guardarAparelho(s);
+  const iphone = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), negado = temAvisos && Notification.permission === 'denied';
+  document.querySelectorAll('.ligar-avisos').forEach((b) => { b.hidden = !!s || !temAvisos || negado; });
+  $('#avisos-ligados').hidden = !s;
+  $('#estado-avisos').textContent = s ? 'Ligado neste aparelho. O aviso chega mesmo com o painel fechado.'
+    : !temAvisos ? (iphone ? 'No iPhone ou iPad, toque em Compartilhar, depois em Adicionar à Tela de Início, e abra o painel pelo ícone novo. O botão para ligar aparece lá.' : 'Este navegador não recebe avisos. Abra o painel no Chrome.')
+      : negado ? 'Os avisos estão bloqueados. Libere as notificações deste site nas configurações do navegador e recarregue a página.'
+        : 'Desligado neste aparelho.';
+}
+async function ligarAvisos() {
+  if (await Notification.requestPermission() !== 'granted') { // antes de tudo: o iPhone só pergunta logo após o toque
+    await mostrarAvisos();
+    throw new Error('as notificações não foram permitidas neste aparelho.');
+  }
+  const r = await fetch(`${URL_BANCO}/functions/v1/avisar`, { headers: { apikey: CHAVE } });
+  if (!r.ok) throw new Error(`o serviço de avisos não respondeu (${r.status}).`);
+  const { publica } = await r.json();
+  await navigator.serviceWorker.register('sw.js', { scope: './' });
+  const { pushManager } = await navigator.serviceWorker.ready;
+  const applicationServerKey = Uint8Array.from(atob(publica.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  await guardarAparelho(await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey }));
+  await mostrarAvisos();
+  await ok(db.rpc('testar_aviso'));
+  recado('Avisos ligados. Um teste deve chegar em instantes.');
+}
+async function desligarAvisos() {
+  const s = await inscricao();
+  if (!s) return;
+  await s.unsubscribe(); // primeiro: sem internet, já basta para o aparelho não receber mais
+  await ok(db.from('aparelhos').delete().eq('endpoint', s.endpoint));
+  await mostrarAvisos();
+}
+document.querySelectorAll('.ligar-avisos').forEach((b) => b.addEventListener('click', () => tentar(b, ligarAvisos)));
+$('#desligar-avisos').addEventListener('click', (e) => tentar(e.currentTarget, async () => { await desligarAvisos(); recado('Avisos desligados neste aparelho.'); }));
+$('#testar-aviso').addEventListener('click', (e) => tentar(e.currentTarget, async () => { await ok(db.rpc('testar_aviso')); recado('Teste enviado. Deve chegar em instantes.'); }));
+navigator.serviceWorker?.addEventListener('message', ({ data }) => {
+  if (!loja) return;
+  if (data === 'pedidos') tentar(null, () => irPara('pedidos'));
+  else if ($('#pedidos').hidden) return;
+  else if ($('#lista-pedidos :is(:focus, :disabled, .certeza)')) recado('Há pedido novo ou mudado. Toque em Atualizar para ver.'); // não redesenha a lista em uso
+  else tentar(null, verPedidos);
+});
 
 // ---------- Pedidos ----------
 const SITUACOES = { novo: 'Novo', confirmado: 'Confirmado', entregue: 'Entregue', cancelado: 'Cancelado' };
@@ -505,7 +560,10 @@ aoEnviar('#f-loja', async (f) => {
 aoEnviar('#f-senha', async (f) => {
   await ok(db.auth.updateUser({ password: f.senha.value }));
   f.reset();
-  recado('Senha trocada.');
+  // A troca desconecta os outros aparelhos; os avisos deles param junto.
+  const { data: { session } } = await db.auth.getSession();
+  await ok(db.from('aparelhos').delete().eq('user_id', session.user.id).neq('endpoint', (await inscricao())?.endpoint ?? ''));
+  recado('Senha trocada. Os outros aparelhos precisam entrar de novo.');
 });
 
 abrir().catch((e) => { $('#carregando').textContent = explicar(e); });
