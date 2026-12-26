@@ -16,11 +16,11 @@
   "aviso_ate": null,
   "desconto_a_partir": null,
   "desconto_percentual": null,
-  "fidelidade_cucas": null,
-  "fidelidade_percentual": null,
-  "indicacao_amigos": null,
-  "indicacao_percentual": null,
-  "amigo_percentual": null,
+  "fidelidade_cucas": 3,
+  "fidelidade_percentual": 10,
+  "indicacao_amigos": 5,
+  "indicacao_percentual": 10,
+  "amigo_percentual": 5,
   "premio_dias": 30
  },
  "sabores": [
