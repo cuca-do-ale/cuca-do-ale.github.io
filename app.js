@@ -1,5 +1,5 @@
-import { carregarCardapio, conferirCupom, criarPedido, urlDaFoto } from './banco.js';
-import { acharKm, agoraEmBrasilia, descontoDe, erroNaData, lerTelefone, mensagem, mostrarTelefone, noPrazo, precoDaEntrega, precoDe, primeiraData, reais, taxaDeEntrega, telefoneDeFora, ultimaData } from './pedido.js';
+import { carregarCardapio, conferirCupom, criarPedido, lerAgenda, urlDaFoto } from './banco.js';
+import { acharKm, agoraEmBrasilia, cabem, descontoDe, erroNaData, lerTelefone, mensagem, mostrarTelefone, noPrazo, porExtenso, precoDaEntrega, precoDe, primeiraData, primeiraLivre, reais, taxaDeEntrega, telefoneDeFora, ultimaData } from './pedido.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -11,8 +11,17 @@ const BAIRROS = ['Annes', 'Boqueirão', 'Centro', 'Cruzeiro', 'Integração', 'J
   'Nenê Graeff', 'Petrópolis', 'Planaltina', 'Roselândia', 'Santa Marta', 'São Cristóvão', 'São José', 'São Luiz Gonzaga',
   'Valinhos', 'Vera Cruz', 'Victor Issler', 'Vila Luíza', 'Vila Mattos', 'Vila Rodrigues', 'Vila Santa Maria'];
 
+// Identifica o último pedido enviado, para uma correção não virar outro pedido no histórico.
+let chave = null, mudou = true;
+try { chave = JSON.parse(localStorage.getItem('enviado')); } catch { /* sem armazenamento */ }
+const jaEnviou = () => !!chave && Date.now() - chave.em < 72e5;
+
+// Dias com limite de cucas. Se a consulta falhar vale a anterior, e o banco marca o pedido que passar.
+let agenda = [];
+const atualizarAgenda = () => lerAgenda(jaEnviou() ? chave.id : null).then((a) => { agenda = a; }, () => {});
+
 const abertaEm = Date.now();
-const { loja, sabores } = await carregarCardapio();
+const [{ loja, sabores }] = await Promise.all([carregarCardapio(), atualizarAgenda()]);
 const zap = `https://wa.me/${loja.whatsapp}`;
 
 let pedido = {};
@@ -84,12 +93,11 @@ $('#avisos').hidden = !avisos.length;
 // ---------- Pedido ----------
 const form = $('form'), janela = $('dialog'), campo = form.elements;
 const itens = () => sabores.filter((s) => pedido[s.nome]).map((s) => ({ id: s.id, nome: s.nome, preco: precoDe(s, hoje()), qtd: pedido[s.nome] }));
+const quantas = () => itens().reduce((t, i) => t + i.qtd, 0);
+const vagas = () => Object.fromEntries(agenda.map((d) => [d.dia, jaEnviou() && campo.reenvio.value !== 'outro' ? d.corrigindo : d.livres]));
+const problemaNaData = () => erroNaData(campo.data.value, agoraEmBrasilia(), loja.hora_limite, vagas(), quantas());
 let enderecos = null, carregando = null, dataEscolhida = '';
 let cupom = null; // { codigo, percentual, uma_cuca } já conferido
-// Identifica o último pedido enviado, para uma correção não virar outro pedido no histórico.
-let chave = null, mudou = true;
-try { chave = JSON.parse(localStorage.getItem('enviado')); } catch { /* idem */ }
-const jaEnviou = () => !!chave && Date.now() - chave.em < 72e5;
 const codigo = () => chave.id.slice(0, 4).toUpperCase();
 
 campo.bairro.insertAdjacentHTML('beforeend', BAIRROS.map((b) => `<option>${b}</option>`).join('') + '<option value="Outro bairro">Outro (taxa a combinar)</option>');
@@ -138,6 +146,9 @@ function mostrar() {
     ? `Cupom aplicado: ${cupom.percentual}% de desconto${cupom.uma_cuca ? ' em uma cuca, a de menor preço' : ''}.` : 'Você já tem um desconto igual ou maior neste pedido. Vale só o maior.';
   $('#ja-enviado').hidden = !(jaEnviou() && mudou);
   if (jaEnviou()) $('#codigo').textContent = codigo();
+  const livres = cabem(vagas(), campo.data.value);
+  $('#dica-data').hidden = livres === Infinity || !$('#erro-data').hidden;
+  $('#dica-data').textContent = `Ainda dá para encomendar ${plural(livres)} para este dia.`;
 }
 
 function listarItens() {
@@ -148,8 +159,11 @@ function ajustarData() {
   const agora = agoraEmBrasilia(), min = primeiraData(agora, loja.hora_limite);
   campo.data.min = min;
   campo.data.max = ultimaData(agora);
-  campo.data.value = erroNaData(dataEscolhida, agora, loja.hora_limite) ? min : dataEscolhida;
-  marcar(campo.data, '');
+  if (!dataEscolhida || erroNaData(dataEscolhida, agora, loja.hora_limite)) {
+    dataEscolhida = '';
+    campo.data.value = primeiraLivre(agora, loja.hora_limite, vagas(), quantas()) ?? min;
+  }
+  marcar(campo.data, problemaNaData());
 }
 
 document.addEventListener('click', (e) => {
@@ -165,6 +179,7 @@ document.addEventListener('click', (e) => {
     listarItens();
     if (itens().length) $('.itens button:not([hidden])').focus(); else janela.close();
   }
+  if (janela.open) marcar(campo.data, problemaNaData());
   mostrar();
   if (!itens().length && !b.isConnected) focarCardapio();
   else if (b.hidden) b.parentElement.querySelector('.mais').focus();
@@ -191,6 +206,7 @@ $('#abrir').addEventListener('click', () => {
   listarItens();
   ajustarData();
   mostrar();
+  atualizarAgenda().then(() => { mostrarPrazo(); ajustarData(); mostrar(); });
   if (campo.modo.value === 'entrega') carregarEnderecos();
   janela.showModal();
   janela.scrollTop = 0;
@@ -203,6 +219,7 @@ form.addEventListener('input', (e) => {
   if (e.target.name === 'cupom') cupom = null;
   if (e.target.name !== 'reenvio') mudou = true;
   if (e.target.name === 'data') dataEscolhida = campo.data.value;
+  if (e.target.name === 'data' || e.target.name === 'reenvio') marcar(campo.data, problemaNaData());
   if (e.target.name === 'modo' && campo.modo.value === 'entrega') carregarEnderecos();
   if (e.target.name === 'bairro') listarRuas();
   mostrar();
@@ -245,13 +262,13 @@ function erroNaIndicacao() {
 // Mostra o número como foi entendido, para o cliente conferir o DDD.
 for (const el of [campo.telefone, campo.indicado_por]) el.addEventListener('change', () => { const t = lerTelefone(el.value); if (t) el.value = mostrarTelefone(t); });
 
-form.addEventListener('submit', (e) => {
+form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const ehEntrega = campo.modo.value === 'entrega';
   const correcao = jaEnviou() && mudou && campo.reenvio.value === 'corrigir';
   const mesmo = jaEnviou() && (correcao || !mudou);
   const erros = [
-    [campo.data, erroNaData(campo.data.value, agoraEmBrasilia(), loja.hora_limite)],
+    [campo.data, problemaNaData()],
     [campo.bairro, ehEntrega && !campo.bairro.value && 'Escolha o bairro.'],
     [campo.rua, ehEntrega && !campo.rua.value.trim() && 'Informe a rua.'],
     [campo.numero, ehEntrega && !campo.numero.value.trim() && 'Informe o número.'],
@@ -268,6 +285,7 @@ form.addEventListener('submit', (e) => {
   if (primeiro) return primeiro[0].focus();
 
   const v = (n) => campo[n].value.trim();
+  const anterior = chave;
   chave = { id: mesmo ? chave.id : crypto.randomUUID(), em: Date.now() };
   const lista = itens(), desconto = descontoDe(lista, loja, cupom, descontoAmigo()), { km, taxa } = entrega();
   const p = {
@@ -275,16 +293,34 @@ form.addEventListener('submit', (e) => {
     complemento: v('complemento'), km, pagamento: campo.pagamento.value, troco: campo.pagamento.value === 'Dinheiro' ? v('troco') : '', obs: v('obs'),
   };
   if (cupom && desconto.motivo.startsWith('cupom')) chave.cupom = cupom.codigo;
-  try { localStorage.setItem('enviado', JSON.stringify(chave)); } catch { /* idem */ }
   const texto = mensagem({ ...p, telefoneDigitado: v('telefone'), itens: lista, desconto, taxa, codigo: codigo(), correcao });
   const total = lista.reduce((t, i) => t + i.qtd * i.preco, 0) - desconto.valor + (taxa ?? 0);
-  const guardar = () => criarPedido({ ...p, chave: chave.id, cupom: cupom?.codigo, total, itens: lista.map(({ id, nome, qtd }) => ({ id, nome, qtd })) });
-  // Sem esperar: o WhatsApp precisa abrir no toque. Se falhar duas vezes, o pedido segue só pela conversa.
-  guardar().catch(() => setTimeout(() => guardar().catch(() => {}), 3000));
+  const guardar = (espera) => criarPedido({ ...p, espera, chave: chave.id, cupom: cupom?.codigo, total, itens: lista.map(({ id, nome, qtd }) => ({ id, nome, qtd })) });
+  const insistir = () => guardar().catch(() => setTimeout(() => guardar().catch(() => {}), 3000));
+  mudou = false;
+  if (cabem(vagas(), p.data) === Infinity) insistir(); // sem esperar: o WhatsApp precisa abrir no toque
+  else { // dia com limite: garante o lugar antes de abrir o WhatsApp
+    const botao = $('form > .principal');
+    botao.disabled = true;
+    try {
+      await Promise.race([guardar(true), new Promise((_, falhar) => setTimeout(falhar, 4000, new Error('demorou')))]);
+    } catch (erro) {
+      if (erro.message === 'sem_vaga') {
+        chave = anterior;
+        mudou = true;
+        await atualizarAgenda();
+        marcar(campo.data, problemaNaData() || 'Este dia acabou de lotar. Escolha outra data.');
+        mostrar();
+        return campo.data.focus();
+      }
+      insistir(); // sem resposta: o pedido segue pela conversa
+    } finally { botao.disabled = false; }
+    atualizarAgenda();
+  }
+  try { localStorage.setItem('enviado', JSON.stringify(chave)); } catch { /* idem */ }
   const url = `${zap}?text=${encodeURIComponent(texto)}`;
   $('#enviado a').href = url;
   $('#enviado').hidden = false;
-  mudou = false;
   campo.reenvio.forEach((r) => { r.checked = false; });
   mostrar();
   if (!window.open(url, '_blank')) location.href = url;
@@ -302,13 +338,15 @@ $('#limpar').addEventListener('click', () => {
 
 // ---------- Prazo no topo ----------
 function mostrarPrazo() {
-  $('.prazo').textContent = agoraEmBrasilia().hora < loja.hora_limite
-    ? `Peça até as ${loja.hora_limite}h e receba hoje, por volta ${loja.hora_entrega}.`
-    : `Pedidos feitos agora são para amanhã, por volta ${loja.hora_entrega}.`;
+  const agora = agoraEmBrasilia(), dia = primeiraLivre(agora, loja.hora_limite, vagas());
+  $('.prazo').textContent = dia === agora.dia ? `Peça até as ${loja.hora_limite}h e receba hoje, por volta ${loja.hora_entrega}.`
+    : dia && dia === primeiraData(agora, loja.hora_limite) ? `Pedidos feitos agora são para amanhã, por volta ${loja.hora_entrega}.`
+      : dia ? `Pedidos feitos agora são a partir de ${porExtenso(dia)}, por volta ${loja.hora_entrega}.` : 'Sem datas livres para encomendas no momento.';
 }
 mostrarPrazo();
 document.addEventListener('visibilitychange', () => {
   mostrarPrazo();
+  if (!document.hidden) atualizarAgenda().then(mostrarPrazo);
   // Aba esquecida aberta: recarrega para não mostrar preço antigo.
   if (!document.hidden && !janela.open && Date.now() - abertaEm > 18e5) location.reload();
 });

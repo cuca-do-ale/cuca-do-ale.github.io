@@ -44,3 +44,5 @@ input[type=file] { padding: 10px; }
 .cliente .secundario, .premio .secundario { width: auto; padding: 0 18px; }
 .cliente p, .premio p { margin-top: 2px; }
 .avisar { min-height: 44px; padding: 0; border: 0; background: none; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.dia { display: grid; grid-template-columns: 1fr 9.5em; gap: 12px; align-items: center; }
+.dia h2 { margin: 0; font-size: 1.125rem; }

@@ -1,11 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { acharKm, agoraEmBrasilia, descontoDe, erroNaData, lerTelefone, mensagem, precoDe, primeiraData, taxaDeEntrega, telefoneDeFora } from './pedido.js';
+import { acharKm, agoraEmBrasilia, descontoDe, erroNaData, lerTelefone, mensagem, precoDe, primeiraData, primeiraLivre, taxaDeEntrega, telefoneDeFora } from './pedido.js';
 
 test('hora de Brasília, inclusive na virada do dia', () => {
   assert.deepEqual(agoraEmBrasilia(new Date('2026-12-26T02:30:00Z')), { dia: '2026-12-25', hora: 23 });
   assert.deepEqual(agoraEmBrasilia(new Date('2026-12-26T03:05:00Z')), { dia: '2026-12-26', hora: 0 });
+});
+
+test('agenda: dia fechado, com limite e sem limite', () => {
+  const agora = { dia: '2026-12-25', hora: 9 }, vagas = { '2026-12-25': 0, '2026-12-26': 2 };
+  assert.equal(primeiraLivre(agora, 17, vagas), '2026-12-26');
+  assert.equal(primeiraLivre(agora, 17, vagas, 3), '2026-12-27');
+  assert.match(erroNaData('2026-12-25', agora, 17, vagas, 1), /Não há mais encomendas.*26\/12/);
+  assert.equal(erroNaData('2026-12-26', agora, 17, vagas, 2), '');
+  assert.match(erroNaData('2026-12-26', agora, 17, vagas, 3), /mais 2 cucas.*para 3 cucas é.*27\/12/);
+  assert.equal(erroNaData('2026-12-27', agora, 17, vagas, 99), '');
 });
 
 test('pedido até as 17h sai hoje; depois, amanhã', () => {

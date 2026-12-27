@@ -120,10 +120,10 @@ async function abrir() {
   $('#sem-acesso').hidden = !session || !!loja;
   $('#painel').hidden = !loja;
   (loja ? mostrarAvisos(true) : inscricao().then((s) => s?.unsubscribe())).catch(console.error);
-  if (loja) await irPara(['pedidos', 'clientes', 'sabores', 'promocoes', 'loja'].find((a) => '#' + a === location.hash) ?? 'pedidos');
+  if (loja) await irPara(Object.keys(ABAS).find((a) => '#' + a === location.hash) ?? 'pedidos');
 }
 
-const ABAS = { pedidos: verPedidos, clientes: verClientes, sabores: verSabores, promocoes: verPromocoes, loja: verLoja };
+const ABAS = { pedidos: verPedidos, agenda: verAgenda, clientes: verClientes, sabores: verSabores, promocoes: verPromocoes, loja: verLoja };
 async function irPara(aba) {
   document.querySelectorAll('[data-aba]').forEach((b) => (b.dataset.aba === aba ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   $('[aria-current]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -239,6 +239,7 @@ async function verPedidos() {
     const li = el('li', { className: 'pedido' },
       el('header', {}, el('h2', { textContent: `${p.nome} #${p.correcao_de || p.chave.slice(0, 4).toUpperCase()}` }), selo),
       p.correcao_de ? el('p', { className: 'erro', textContent: 'Correção: o cliente mudou este pedido depois que você tratou o primeiro. Vale este; cancele o anterior.' }) : null,
+      p.acima_do_limite && p.situacao === 'novo' ? el('p', { className: 'erro', textContent: 'Passou do limite deste dia: combine com o cliente antes de confirmar.' }) : null,
       el('p', { textContent: `${porExtenso(p.data)}, ${p.modo === 'entrega' ? 'entrega' : 'retirada'}` }),
       el('ul', {}, ...p.itens.map((i) => el('li', { textContent: `${i.qtd}x ${i.nome} (${reais(i.preco)} cada)${i.falta ? ' FORA DO CARDÁPIO, combine com o cliente' : ''}` }))),
       p.modo === 'entrega' ? el('p', { textContent: `${p.rua}, ${p.numero}${p.complemento ? ` (${p.complemento})` : ''}, ${p.bairro}` }) : null,
@@ -266,7 +267,58 @@ async function verPedidos() {
 $('#periodo').addEventListener('change', () => tentar(null, verPedidos));
 $('#atualizar').addEventListener('click', (e) => tentar(e.currentTarget, verPedidos));
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && loja && !$('#pedidos').hidden) tentar(null, verPedidos);
+  if (document.hidden || !loja) return;
+  if (!$('#pedidos').hidden) tentar(null, verPedidos);
+  if (!$('#agenda').hidden && !$('#agenda :focus')) tentar(null, verAgenda);
+});
+
+// ---------- Agenda ----------
+const cucasDe = (p) => p.itens.reduce((t, i) => t + i.qtd, 0);
+const plural = (n) => `${n} ${n === 1 ? 'cuca' : 'cucas'}`;
+
+function linhaDoDia(dia, limite, pedidas) {
+  const texto = el('p');
+  const escolha = el('select', { ariaLabel: `Limite de ${porExtenso(dia)}` }, new Option('Sem limite', ''), new Option('Não faço cucas', 0),
+    ...Array.from({ length: Math.max(40, limite ?? 0) }, (_, i) => new Option(`Até ${plural(i + 1)}`, i + 1)));
+  const pintar = () => {
+    escolha.value = limite ?? '';
+    texto.className = limite !== null && pedidas > limite ? 'erro' : '';
+    texto.textContent = limite === null ? (pedidas ? `${plural(pedidas)} em pedidos` : 'Nenhum pedido')
+      : limite === 0 ? (pedidas ? `Fechado, mas já há ${plural(pedidas)} em pedidos` : 'Fechado para encomendas')
+        : pedidas > limite ? `${plural(pedidas)} em pedidos, ${pedidas - limite} acima do limite`
+          : `${plural(pedidas)} em pedidos, ${pedidas === limite ? 'dia lotado' : `${pedidas === limite - 1 ? 'cabe' : 'cabem'} mais ${limite - pedidas}`}`;
+  };
+  escolha.addEventListener('change', () => tentar(escolha, async () => {
+    const novo = escolha.value === '' ? null : Number(escolha.value);
+    try {
+      await ok(novo === null ? db.from('dias').delete().eq('dia', dia) : db.from('dias').upsert({ dia, limite: novo }));
+      limite = novo;
+      recado(`${porExtenso(dia)}: ${escolha.selectedOptions[0].text.toLowerCase()}.`);
+    } finally { pintar(); }
+  }));
+  pintar();
+  return el('li', { className: 'dia', id: 'dia-' + dia }, el('div', {}, el('h2', { textContent: `${porExtenso(dia)}${dia === hoje() ? ' (hoje)' : ''}` }), texto), el('div', { className: 'campo' }, escolha));
+}
+
+let diasExtras = [];
+async function verAgenda() {
+  const [dias, pedidos] = await Promise.all([
+    ok(db.from('dias').select().gte('dia', hoje()).limit(LIMITE)),
+    ok(db.from('pedidos').select('data,itens').neq('situacao', 'cancelado').gte('data', hoje()).limit(LIMITE)),
+  ]);
+  const proximos = Array.from({ length: 14 }, (_, i) => diasAtras(-i));
+  const mostrar = [...new Set([...proximos, ...dias.map((d) => d.dia), ...pedidos.map((p) => p.data), ...diasExtras])].filter((d) => d >= hoje()).sort();
+  $('#lista-dias').replaceChildren(...mostrar.map((dia) => linhaDoDia(dia, dias.find((d) => d.dia === dia)?.limite ?? null,
+    pedidos.filter((p) => p.data === dia).reduce((t, p) => t + cucasDe(p), 0))));
+  $('#f-dia').dia.min = hoje();
+  $('#f-dia').dia.max = diasAtras(-366);
+}
+aoEnviar('#f-dia', async (f) => {
+  const dia = f.dia.value;
+  diasExtras.push(dia);
+  await verAgenda();
+  f.reset();
+  $(`#dia-${dia} select`).focus();
 });
 
 // ---------- Clientes ----------

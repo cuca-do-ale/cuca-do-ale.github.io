@@ -23,9 +23,14 @@ export const conferirCupom = (codigo, chave) => fetch(`${URL_BANCO}/rest/v1/rpc/
   method: 'POST', headers: cabecalho, body: JSON.stringify({ codigo, chave }), signal: prazo(8000),
 }).then(json);
 
+// Dias com limite: [{ dia, livres, corrigindo }]. corrigindo conta o lugar que o pedido da chave já tem.
+export const lerAgenda = (chave) => fetch(`${URL_BANCO}/rest/v1/rpc/agenda`, {
+  method: 'POST', headers: cabecalho, body: JSON.stringify({ chave }), signal: prazo(5000),
+}).then(json);
+
 // keepalive: termina de enviar mesmo com a página trocando para o WhatsApp.
 export const criarPedido = (p) => fetch(`${URL_BANCO}/rest/v1/rpc/criar_pedido`, {
   method: 'POST', headers: cabecalho, body: JSON.stringify({ p }), keepalive: true,
-}).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); });
+}).then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => null))?.message ?? `HTTP ${r.status}`); });
 
 export const urlDaFoto = (nome) => `${URL_BANCO}/storage/v1/object/public/fotos/${encodeURIComponent(nome)}`;

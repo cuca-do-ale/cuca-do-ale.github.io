@@ -22,12 +22,23 @@ export const primeiraData = ({ dia, hora }, horaLimite) => (hora < horaLimite ? 
 
 export const ultimaData = ({ dia }) => somar(dia, 366);
 
-export function erroNaData(data, agora, horaLimite) {
+// vagas: { dia: cucas que ainda cabem }. Dia fora da lista não tem limite.
+export const cabem = (vagas, dia) => vagas[dia] ?? Infinity;
+export function primeiraLivre(agora, horaLimite, vagas, qtd = 1) {
+  for (let d = primeiraData(agora, horaLimite); d <= ultimaData(agora); d = somar(d, 1)) if (cabem(vagas, d) >= qtd) return d;
+}
+
+export function erroNaData(data, agora, horaLimite, vagas = {}, qtd = 1) {
   if (!data) return 'Escolha a data.';
   if (data < primeiraData(agora, horaLimite)) {
     return data === agora.dia ? `Pedidos para hoje vão até as ${horaLimite}h. Escolha a partir de amanhã.` : 'Escolha uma data que ainda não passou.';
   }
-  return data > ultimaData(agora) ? 'Confira o ano da data.' : '';
+  if (data > ultimaData(agora)) return 'Confira o ano da data.';
+  const livres = cabem(vagas, data);
+  if (livres >= qtd) return '';
+  const proxima = primeiraLivre(agora, horaLimite, vagas, qtd), dia = porExtenso(data);
+  return (livres ? `Para ${dia}, só dá para encomendar mais ${livres} ${livres === 1 ? 'cuca' : 'cucas'}. Diminua o pedido ou escolha outra data.` : `Não há mais encomendas para ${dia}.`)
+    + (proxima ? ` A data mais próxima${livres ? ` para ${qtd} cucas` : ''} é ${porExtenso(proxima)}.` : '');
 }
 
 // Distância até o endereço: pelo número na rua, ou pelo bairro quando a rua não está na lista.
